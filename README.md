@@ -40,3 +40,10 @@ The app can be hosted as a static site on GitHub Pages. In the repository, open 
 
 ## Privacy
 The selected file is read with the browser File API and processed locally. The app does not send its contents to a LectureCraft server. Third-party library files are fetched from CDNs when needed.
+
+
+## AI companion
+- A separate conversational panel can discuss the lecture and the LectureCraft project.
+- The assistant can propose supported document/design changes; the user must approve each proposal before it is applied.
+- The AI backend is an optional Cloudflare Worker in `worker/index.js`. Configure the `GEMINI_API_KEY` secret there and connect its HTTPS URL in the app.
+- See `worker/README.md` for setup, privacy and limitations. No API key is included in the repository.
