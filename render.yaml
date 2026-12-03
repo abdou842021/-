@@ -12,5 +12,3 @@ services:
         value: 20
       - key: LECTURECRAFT_SHARED_SECRET
         generateValue: true
-      - key: ALLOWED_ORIGIN
-        sync: false
