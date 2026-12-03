@@ -18,7 +18,7 @@ This small Node.js service keeps Microsoft Edge TTS protocol details on the serv
 - `GET /health`: basic readiness status; does not expose secrets.
 - `POST /synthesize`: accepts JSON `text`, `voice`, and `style`; requires the `x-lecturecraft-token` header; returns base64 MP3.
 
-The service allows only a short allowlist of English and Arabic voices, limits text to 2,200 characters, caps requests per IP, and returns no-store responses.
+The service allows only a short allowlist of English and Arabic voices, limits text to 2,200 characters, caps requests per IP, and returns no-store responses. Browser CORS is disabled by default because LectureCraft calls this service only from its Worker; set `ALLOWED_ORIGIN` only if you intentionally need a direct browser client.
 
 ## Important limitations
 
