@@ -202,8 +202,77 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
-      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY) }, { headers });
+      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY), audioTts: Boolean(env.GEMINI_API_KEY), audioModel: env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts" }, { headers });
     }
+
+    if (url.pathname === "/audio" && request.method === "POST") {
+      if (!env.GEMINI_API_KEY) {
+        return Response.json({ error: "Missing GEMINI_API_KEY Worker secret" }, { status: 503, headers });
+      }
+      try {
+        const rawBody = await readLimitedBody(request, 12000);
+        if (new TextEncoder().encode(rawBody).byteLength > 12000) {
+          return Response.json({ error: "Audio request is too large" }, { status: 413, headers });
+        }
+        if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+          return Response.json({ error: "Content-Type must be application/json" }, { status: 415, headers });
+        }
+        const body = JSON.parse(rawBody);
+        const transcript = typeof body.text === "string" ? body.text.trim() : "";
+        const voices = ["Zephyr","Puck","Charon","Kore","Fenrir","Leda","Orus","Aoede","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"];
+        const styles = [
+          "Clear educational narration, measured pace, articulate pronunciation.",
+          "Calm audiobook narration, natural pauses, steady pace.",
+          "Engaging teacher-style narration, expressive but clear, natural pace."
+        ];
+        if (transcript.length < 2 || transcript.length > 3200) {
+          return Response.json({ error: "Each audio segment must contain between 2 and 3,200 characters." }, { status: 400, headers });
+        }
+        const voice = voices.includes(body.voice) ? body.voice : "Charon";
+        const style = styles.includes(body.style) ? body.style : styles[0];
+        const model = /^[a-zA-Z0-9._-]+$/.test(env.GEMINI_TTS_MODEL || "") ? env.GEMINI_TTS_MODEL : "gemini-3.8-flash-tts";
+        const providerResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            model,
+            input: [{
+              type: "user_input",
+              content: [{
+                type: "text",
+                text: transcript,
+                annotations: [{ type: "speech_metadata", style }]
+              }]
+            }],
+            response_format: { type: "audio" },
+            generation_config: { speech_config: [{ voice }] }
+          }),
+          signal: AbortSignal.timeout(90000)
+        });
+        if (!providerResponse.ok) {
+          return Response.json(
+            { error: providerResponse.status === 429 ? "Gemini audio quota or rate limit reached. Try again later." : "Gemini speech generation failed. Check that the selected TTS model is available for this API key.", providerStatus: providerResponse.status },
+            { status: providerResponse.status === 429 ? 429 : 502, headers }
+          );
+        }
+        const payload = await providerResponse.json();
+        const audioParts = (payload.steps || []).filter(step => step?.type === "model_output")
+          .flatMap(step => Array.isArray(step.content) ? step.content : [])
+          .filter(part => part?.type === "audio" && typeof part.data === "string");
+        const audioBase64 = payload.output_audio?.data || audioParts[audioParts.length - 1]?.data;
+        if (!audioBase64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64) || audioBase64.length > 16000000) {
+          return Response.json({ error: "The speech model returned no valid WAV audio. Try a shorter section." }, { status: 502, headers });
+        }
+        return Response.json({ audioBase64, mimeType: "audio/wav", model }, { headers });
+      } catch (error) {
+        const timeout = error?.name === "TimeoutError";
+        return Response.json(
+          { error: timeout ? "Audio generation timed out. Try a shorter section." : "The audio request could not be processed. Check the text and try again." },
+          { status: timeout ? 504 : 500, headers }
+        );
+      }
+    }
+
     if (url.pathname !== "/chat" || request.method !== "POST") {
       return Response.json({ error: "Not found" }, { status: 404, headers });
     }
