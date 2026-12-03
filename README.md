@@ -12,12 +12,14 @@ LectureCraft is a browser-first workspace that turns lecture files into editable
 - Choose from three document styles: academic manuscript, modern notes, and structured study guide.
 - Highlight selected academic vocabulary and show a small Arabic starter glossary.
 - Search within the lecture.
-- Local source passage retrieval for quick lookup.
-- Structural mind map and study outline.
+- Bilingual keyword retrieval with relevance ranking and section coverage for AI context selection.
+- Local source search that highlights and navigates to matching passages.
+- A lecture outline based on extracted headings and opening paragraphs.
 - Vocabulary flashcards, quiz and spaced-repetition scheduling.
 - Private section-by-section notes saved in this browser, with TXT export.
 - Focus reader with adjustable font size and line spacing.
 - Optional Gemini AI companion for lecture questions, section rewriting and study-pack generation.
+- AI answers can include short, exact source quotations that the Worker verifies against the selected lecture excerpts before displaying them.
 - AI-generated Mermaid flowcharts and mind maps, rendered with strict security settings and downloadable as SVG or Mermaid source.
 - Downloadable Markdown study packs containing the AI summary, key points, flashcards and quiz.
 - Every AI action is presented as a proposal; the user must approve it before it changes the current document.
@@ -40,11 +42,13 @@ Never put an API key in index.html, app.js, ai-assistant.js, GitHub, or browser 
 ## Important limitations
 
 - Scanned/image-only PDFs are not OCR-processed yet.
+- PDF tables, multi-column layouts, diagrams and embedded images are not fully reconstructed; the current importer extracts selectable text and may lose layout or reading order.
+- Only one source file is active at a time; cross-document synthesis and source collections are not implemented.
 - Heading detection is heuristic; inspect section breaks and edit them before export.
 - The built-in Arabic glossary and vocabulary quiz use a small starter dictionary, not contextual AI translation.
 - Local source lookup and the built-in mind map are structural tools, not substitutes for AI reasoning.
 - AI responses and study materials can contain errors. Check source quotations and verify important claims against the lecture.
-- AI study packs and diagrams are limited to excerpts selected from the current lecture context. Ask focused questions for more accurate retrieval.
+- AI answers and study packs are limited to the selected lecture excerpts. Retrieval uses lightweight bilingual lexical ranking, not embedding-based semantic search; ask focused questions and verify the displayed quotations.
 - Mermaid diagrams can be downloaded as SVG or source; embedding them directly inside Word/PDF exports is not implemented yet.
 - Notes and review progress are stored locally in this browser and do not sync between devices.
 - Browser read-aloud uses device speech synthesis; it is not a generated podcast.
