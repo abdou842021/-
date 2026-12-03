@@ -24,7 +24,7 @@ function send(res, status, data, origin) {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff"
   };
-  if (origin && (!ALLOWED_ORIGIN || origin === ALLOWED_ORIGIN)) {
+  if (origin && ALLOWED_ORIGIN && origin === ALLOWED_ORIGIN) {
     headers["Access-Control-Allow-Origin"] = origin;
     headers["Vary"] = "Origin";
     headers["Access-Control-Allow-Headers"] = "Content-Type, x-lecturecraft-token";
@@ -69,7 +69,7 @@ const server = createServer(async (req, res) => {
   }
   if (req.method === "OPTIONS") {
     const headers = {};
-    if (origin && (!ALLOWED_ORIGIN || origin === ALLOWED_ORIGIN)) {
+    if (origin && ALLOWED_ORIGIN && origin === ALLOWED_ORIGIN) {
       headers["Access-Control-Allow-Origin"] = origin;
       headers["Vary"] = "Origin";
       headers["Access-Control-Allow-Headers"] = "Content-Type, x-lecturecraft-token";
