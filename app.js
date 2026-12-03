@@ -169,6 +169,7 @@ function selectStudio(tool){
  if(tool==="quiz")renderQuiz();
  if(tool==="guide")renderGuide();
  if(tool==="listen")renderListen();
+ if(tool==="audio")renderLectureAudio();
   if(tool==="review")renderDueReview();
   if(tool==="notes")renderNotes();
   if(tool==="focus")renderFocusReader();
@@ -283,6 +284,101 @@ function renderQuiz(){
 function renderGuide(){
  studioOutput.innerHTML='<div class="output-kicker">STUDY GUIDE</div><h3>'+escapeHtml(state.title)+'</h3><p class="output-help">A structured revision outline based on the lecture’s own sections and opening statements.</p>'+state.sections.map((s,i)=>'<div class="guide-item"><b>'+(i+1)+'. '+escapeHtml(s.heading)+'</b><p>'+escapeHtml(s.body.slice(0,2).join(" ").slice(0,520)||"No paragraph text was extracted for this section.")+'</p></div>').join("")+'<div class="guide-item"><b>Review vocabulary</b><p>'+findTerms(editedText()).map(escapeHtml).join(" · ")+'</p></div><p class="studio-note">This is an outline of extracted source text, not a generated summary. Verify against the original lecture.</p>';
 }
+
+let lectureAudioUrls=[];
+function splitAudioText(value,limit=3000){
+ const text=String(value||"").replace(/\s+/g," ").trim(),parts=[];let start=0;
+ while(start<text.length){
+  let end=Math.min(start+limit,text.length);
+  if(end<text.length){
+   const slice=text.slice(start,end),boundary=Math.max(slice.lastIndexOf(". "),slice.lastIndexOf("? "),slice.lastIndexOf("! "),slice.lastIndexOf("؟ "),slice.lastIndexOf("; "),slice.lastIndexOf(", "));
+   if(boundary>limit*.55)end=start+boundary+1;
+   else {const space=text.lastIndexOf(" ",end);if(space>start+limit*.55)end=space;}
+  }
+  const part=text.slice(start,end).trim();if(part)parts.push(part);start=end;
+ }
+ return parts;
+}
+function base64Bytes(value){
+ const raw=atob(value),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+function extractWavPcm(bytes){
+ if(bytes.length<44||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WAVE")throw new Error("The speech service returned an invalid WAV file.");
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let offset=12;
+ while(offset+8<=bytes.length){
+  const id=String.fromCharCode(...bytes.slice(offset,offset+4)),size=view.getUint32(offset+4,true);
+  if(id==="data")return bytes.slice(offset+8,Math.min(offset+8+size,bytes.length));
+  offset+=8+size+(size%2);
+ }
+ throw new Error("The generated WAV file has no audio data.");
+}
+function makeLectureWav(pcmParts){
+ const total=pcmParts.reduce((n,p)=>n+p.length,0);
+ if(!total||total>0xffffffff-44)throw new Error("The generated audio is empty or too large to export as one WAV file.");
+ const out=new Uint8Array(44+total),v=new DataView(out.buffer);
+ const write=(at,s)=>{for(let i=0;i<s.length;i++)out[at+i]=s.charCodeAt(i);};
+ write(0,"RIFF");v.setUint32(4,36+total,true);write(8,"WAVE");write(12,"fmt ");v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+ write(36,"data");v.setUint32(40,total,true);let at=44;for(const part of pcmParts){out.set(part,at);at+=part.length;}
+ return new Blob([out],{type:"audio/wav"});
+}
+function renderLectureAudio(){
+ lectureAudioUrls.forEach(url=>URL.revokeObjectURL(url));lectureAudioUrls=[];
+ const options=state.sections.map((s,i)=>'<option value="'+i+'">'+(i+1)+'. '+escapeHtml(s.heading.slice(0,100))+'</option>').join("");
+ studioOutput.innerHTML='<div class="output-kicker">LECTURE AUDIO STUDIO</div><h3>Turn this lecture into an audio lesson</h3><p class="output-help">Generate natural narration from your extracted lecture text. Each section becomes a chapter, and the app can combine the chapters into one downloadable WAV file.</p><div class="audio-settings"><label>Content<select id="audioScope"><option value="all">Entire lecture · all chapters</option>'+options+'</select></label><label>Narrator voice<select id="audioVoice"><option value="Charon">Charon · informative</option><option value="Kore">Kore · firm</option><option value="Aoede">Aoede · breezy</option><option value="Iapetus">Iapetus · clear</option><option value="Sulafat">Sulafat · warm</option><option value="Zephyr">Zephyr · bright</option><option value="Leda">Leda · youthful</option><option value="Orus">Orus · firm</option><option value="Callirrhoe">Callirrhoe · easy-going</option></select></label><label>Narration style<select id="audioStyle"><option value="lesson">Clear educational narration</option><option value="audiobook">Calm audiobook narration</option><option value="engaging">Engaging, lively teaching</option></select></label></div><div class="audio-warning">Audio generation requires the Gemini Worker connection configured in the AI Companion below. The selected lecture text is sent to that Worker and Google Gemini. The provider's free quota and limits apply; free availability is not guaranteed.</div><div class="tool-controls"><button id="generateLectureAudio">Generate lecture audio</button><button id="stopLectureAudio">Stop browser reading</button></div><p class="audio-progress" id="audioProgress" aria-live="polite">Ready. Choose a chapter or the entire lecture.</p><div id="lectureAudioResults"></div><p class="studio-note">The generated files are WAV audio (24 kHz, mono). The original lecture remains in this browser; only the text needed for speech generation is sent to the configured service.</p>';
+ $("generateLectureAudio").addEventListener("click",generateLectureAudio);
+ $("stopLectureAudio").addEventListener("click",()=>{if("speechSynthesis" in window)speechSynthesis.cancel();});
+}
+async function generateLectureAudio(){
+ const button=$("generateLectureAudio"),progress=$("audioProgress"),results=$("lectureAudioResults");
+ if(!button||button.disabled)return;
+ const endpoint=sessionStorage.getItem("lecturecraft-ai-endpoint");
+ if(!endpoint){progress.textContent="First connect and verify your Gemini Worker in the AI Companion section.";return;}
+ const scope=$("audioScope").value;
+ const chosen=scope==="all"?state.sections.map((s,i)=>({section:s,index:i})): [{section:state.sections[Number(scope)],index:Number(scope)}];
+ const valid=chosen.filter(x=>x.section);
+ const prepared=valid.map(({section,index})=>({title:section.heading,index,chunks:splitAudioText(section.heading+". "+section.body.join(" "))})).filter(x=>x.chunks.length);
+ const totalChars=prepared.reduce((n,x)=>n+x.chunks.join(" ").length,0),totalChunks=prepared.reduce((n,x)=>n+x.chunks.length,0);
+ if(!prepared.length){progress.textContent="There is no readable text in the selected section.";return;}
+ if(totalChars>24000||totalChunks>12){progress.textContent="This selection is too long for one generation session. Choose individual chapters, or split the lecture into smaller files (maximum 24,000 characters / 12 speech segments per run).";return;}
+ button.disabled=true;results.innerHTML="";
+ lectureAudioUrls.forEach(url=>URL.revokeObjectURL(url));lectureAudioUrls=[];
+ const voice=$("audioVoice").value,styles={lesson:"Clear educational narration, measured pace, articulate pronunciation.",audiobook:"Calm audiobook narration, natural pauses, steady pace.",engaging:"Engaging teacher-style narration, expressive but clear, natural pace."};
+ const allPcm=[];let completed=0;
+ const health=await fetch(endpoint+"/health").then(r=>r.json().then(data=>({ok:r.ok,data}))).catch(()=>({ok:false,data:{}}));
+ if(!health.ok||!health.data.configured){button.disabled=false;progress.textContent="The Gemini Worker is unavailable or its API key is not configured. Check the connection in AI Companion.";return;}
+ try{
+  for(const chapter of prepared){
+   const chapterPcm=[];
+   for(const chunk of chapter.chunks){
+    completed++;progress.textContent="Generating audio · "+completed+" of "+totalChunks+" segments · "+chapter.title;
+    const response=await fetch(endpoint+"/audio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:chunk,voice,style:styles[$("audioStyle").value]}),signal:AbortSignal.timeout(120000)});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||("Audio service returned "+response.status));
+    if(typeof data.audioBase64!=="string"||data.mimeType!=="audio/wav")throw new Error("The audio service returned an unexpected file.");
+    const pcm=extractWavPcm(base64Bytes(data.audioBase64));chapterPcm.push(pcm);allPcm.push(pcm);
+   }
+   const chapterBlob=makeLectureWav(chapterPcm),url=URL.createObjectURL(chapterBlob);lectureAudioUrls.push(url);
+   const card=document.createElement("section");card.className="audio-result";
+   const heading=document.createElement("h4");heading.textContent="Chapter "+(chapter.index+1)+" · "+chapter.title;
+   const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=url;
+   const link=document.createElement("a");link.href=url;link.download=safeName()+"-chapter-"+(chapter.index+1)+".wav";link.textContent="Download this chapter (WAV)";
+   card.append(heading,player,link);results.append(card);
+  }
+  const fullBlob=makeLectureWav(allPcm),fullUrl=URL.createObjectURL(fullBlob);lectureAudioUrls.push(fullUrl);
+  const full=document.createElement("section");full.className="audio-result";
+  const title=document.createElement("h4");title.textContent="Complete lecture audio";
+  const player=document.createElement("audio");player.controls=true;player.preload="metadata";player.src=fullUrl;
+  const link=document.createElement("a");link.href=fullUrl;link.download=safeName()+"-complete-lecture.wav";link.textContent="Download complete lecture (WAV)";
+  full.append(title,player,link);results.prepend(full);
+  progress.textContent="Audio generated successfully · "+prepared.length+" chapter(s) · "+totalChunks+" speech segments.";
+ }catch(error){
+  progress.textContent="Audio generation stopped: "+(error.message||"Please try again.");
+ }finally{button.disabled=false;}
+}
+
 function renderListen(){
  const text=state.sections.map(s=>s.heading+". "+s.body.join(" ")).join(". ");
  studioOutput.innerHTML='<div class="output-kicker">READ ALOUD</div><h3>Listen to your lecture</h3><p class="output-help">Use your device’s built-in speech synthesis. Voice availability and pronunciation depend on the browser and installed voices.</p><div class="tool-controls"><button id="speakLecture">▶ Play lecture</button><button id="pauseLecture">Pause / resume</button><button id="stopLecture">Stop</button></div><p class="studio-note">Audio is generated by your browser and is not an AI podcast. For long lectures, playback may be split by the browser.</p>';
