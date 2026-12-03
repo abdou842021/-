@@ -63,10 +63,11 @@ function cleanAction(value, context) {
   if (value.type === "rewrite_section") {
     if (!Number.isInteger(value.sectionIndex) || value.sectionIndex < 0 ||
         !Array.isArray(context?.sections) || value.sectionIndex >= context.sections.length ||
-        typeof value.heading !== "string" || !Array.isArray(value.body)) return null;
+        typeof value.heading !== "string" || !Array.isArray(value.body) ||
+        !sourceContains(context, value.sectionIndex, value.sourceQuote)) return null;
     const body = value.body.filter(x => typeof x === "string").slice(0, 80).map(x => x.slice(0, 3000));
     if (!body.length) return null;
-    return { type: "rewrite_section", sectionIndex: value.sectionIndex, heading: value.heading.slice(0, 180), body };
+    return { type: "rewrite_section", sectionIndex: value.sectionIndex, heading: value.heading.slice(0, 180), body, sourceQuote: value.sourceQuote.trim().slice(0, 500) };
   }
 
   if (value.type === "create_study_pack") {
@@ -233,7 +234,7 @@ export default {
         "For factual answers about the lecture, provide 1 to 5 exact short quotations in sources, each with the zero-based sectionIndex. Copy quotations exactly from that section. If the context does not support the answer, say so and return an empty sources array. For general app questions, sources may be empty.",
         "Do not claim to edit website source code or deploy the website.",
         "Only propose a supported action when the user explicitly requests that change.",
-        "Every rewrite must preserve the source meaning. Every study-pack card and quiz question must have a valid sectionIndex and an exact sourceQuote copied from that section.",
+        "Every rewrite must preserve the source meaning and include an exact sourceQuote copied from its section. Every study-pack card and quiz question must have a valid sectionIndex and an exact sourceQuote copied from that section.",
         "Only create a diagram when explicitly requested. Use Mermaid flowchart TD/LR or mindmap syntax. Keep labels concise and grounded in the source. Include a valid sectionIndex and an exact sourceQuote copied from that section.",
         "Supported action types: set_design, rewrite_section, create_study_pack, create_diagram.",
         "Return JSON matching the required response schema. Set action to null for ordinary discussion.",
