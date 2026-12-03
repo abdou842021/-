@@ -342,16 +342,47 @@ $("search").addEventListener("keydown",e=>{if(e.key==="Enter")$("find").click();
 // Public, narrow interface for the AI companion. The model cannot directly execute arbitrary JavaScript.
 window.LectureCraftAPI = {
  getContext(query=""){
-  const q=String(query||"").toLowerCase(),terms=q.split(/[^a-z0-9]+/).filter(x=>x.length>2);
-  const broad=/study pack|flashcard|quiz|diagram|mind map|summary|summari[sz]e|key points|revision/.test(q);
-  const ranked=state.sections.flatMap((section,index)=>section.body.map(text=>({index,text,score:terms.reduce((n,t)=>n+(text.toLowerCase().includes(t)?1:0),0)})));
-  let chosen;
-  if(broad||!terms.length)chosen=ranked.filter(x=>x.text.trim()).slice(0,36);
-  else chosen=ranked.filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,12);
-  if(!chosen.length)chosen=ranked.filter(x=>x.text.trim()).slice(0,10);
+  const q=String(query||"").toLocaleLowerCase();
+  const stop=new Set(["the","and","for","with","that","this","from","what","when","where","which","who","why","how","into","about","please","explain","tell","make","create","can","you","are","was","were","have","has","does","did","من","في","على","إلى","عن","ما","ماذا","كيف","لماذا","هل","هذا","هذه","ذلك","التي","الذي","مع","ثم","كان","كانت","هو","هي","لي","منها","فيها","أريد","اريد","اشرح","اعطني","اعطيني","لو","سمحت"]);
+  const terms=[...new Set((q.match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(t=>!stop.has(t)))].slice(0,32);
+  const broad=/study pack|flashcard|quiz|diagram|mind map|summary|summari[sz]e|key points|revision|ملخص|تلخيص|مخطط|خريطة|بطاقات|اختبار|أسئلة|اسئلة|راجع|مراجعة/.test(q);
+  const docs=state.sections.flatMap((section,index)=>section.body.map((text,pos)=>({index,pos,heading:section.heading,text:String(text||"").trim()}))).filter(x=>x.text);
+  const tokenise=value=>(String(value||"").toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[]);
+  const documentFrequency=new Map();
+  const tokenDocs=docs.map(d=>{const tokens=tokenise(d.text),unique=new Set(tokens);unique.forEach(t=>documentFrequency.set(t,(documentFrequency.get(t)||0)+1));return {doc:d,tokens,counts:tokens.reduce((m,t)=>(m[t]=(m[t]||0)+1,m),{})};});
+  const total=Math.max(1,docs.length);
+  const ranked=tokenDocs.map(({doc,tokens,counts})=>{
+   let score=0;
+   for(const term of terms){
+    const tf=counts[term]||0,df=documentFrequency.get(term)||0;
+    if(tf)score+=(1+Math.log(tf))*Math.log(1+(total-df+0.5)/(df+0.5));
+    if(doc.heading.toLocaleLowerCase().includes(term))score+=2.5;
+   }
+   if(q.length>7&&doc.text.toLocaleLowerCase().includes(q))score+=5;
+   return {...doc,score};
+  });
+  let chosen=[];
+  if(broad||!terms.length){
+   const bySection=state.sections.map((_,i)=>ranked.filter(x=>x.doc.index===i));
+   for(let round=0;round<4;round++){
+    for(const group of bySection){
+     if(round===0&&group.length)chosen.push(group[0]);
+     else if(round===1&&group.length>2)chosen.push(group[Math.floor((group.length-1)/2)]);
+     else if(round===2&&group.length>1)chosen.push(group[group.length-1]);
+     else if(round===3&&group.length>3)chosen.push(group[Math.floor(group.length/3)]);
+    }
+   }
+  }else{
+   chosen=ranked.filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,18);
+  }
+  if(!chosen.length)chosen=ranked.filter(x=>x.doc.text.trim()).slice(0,Math.min(12,ranked.length));
   const bySection=state.sections.map(()=>[]);
   let budget=14500;
-  for(const item of chosen){if(budget<=0)break;const text=item.text.slice(0,Math.min(1500,budget));if(text.trim()){bySection[item.index].push(text);budget-=text.length;}}
+  for(const item of chosen){
+   if(budget<=0)break;
+   const text=item.doc.text.slice(0,Math.min(1500,budget));
+   if(text.trim()){bySection[item.doc.index].push(text);budget-=text.length;}
+  }
   return {title:state.title,fileName:state.fileName,style:$("style").value,sections:state.sections.map((s,i)=>({heading:s.heading,body:bySection[i]}))};
  },
  applyAction(action){
