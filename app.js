@@ -331,9 +331,27 @@ $("reset").addEventListener("click",()=>{
 $("style").addEventListener("change",()=>{if(state.sections.length)render();});
 ["highlight","arabicGlossary","inlineArabic","keepOriginal"].forEach(id=>$(id).addEventListener("change",()=>{if(state.sections.length)render();}));
 $("find").addEventListener("click",()=>{
-  const q=$("search").value.trim();if(!q){$("searchCount").textContent="";return;}
-  const text=editedText().toLowerCase(),count=text.split(q.toLowerCase()).length-1;
+  const q=$("search").value.trim().toLocaleLowerCase();
+  paper.querySelectorAll("mark.search-hit").forEach(mark=>mark.replaceWith(document.createTextNode(mark.textContent)));
+  paper.normalize();
+  if(!q){$("searchCount").textContent="";return;}
+  const walker=document.createTreeWalker(paper,NodeFilter.SHOW_TEXT,{acceptNode(node){
+   if(!node.nodeValue.trim()||node.parentElement?.closest(".translation,.paper-top,.doc-meta"))return NodeFilter.FILTER_REJECT;
+   return NodeFilter.FILTER_ACCEPT;
+  }});
+  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+  let count=0,first=null;
+  for(const node of nodes){
+   const value=node.nodeValue,lower=value.toLocaleLowerCase(),positions=[];
+   let at=0;while((at=lower.indexOf(q,at))!==-1){positions.push(at);at+=q.length;}
+   for(const start of positions.reverse()){
+    const range=document.createRange();range.setStart(node,start);range.setEnd(node,start+q.length);
+    const mark=document.createElement("mark");mark.className="search-hit";
+    try{range.surroundContents(mark);if(!first)first=mark;count++;}catch{}
+   }
+  }
   $("searchCount").textContent=count+" match"+(count===1?"":"es");
+  if(first)first.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
 });
 $("search").addEventListener("keydown",e=>{if(e.key==="Enter")$("find").click();});
 
