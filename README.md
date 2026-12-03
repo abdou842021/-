@@ -1,55 +1,83 @@
 # LectureCraft
 
-LectureCraft is a lightweight, browser-first lecture formatting workspace.
+LectureCraft is a browser-first workspace that turns lecture files into editable study documents and source-grounded learning tools.
 
 ## Current features
+
 - Import one PDF, DOCX or TXT lecture (40 MB maximum).
 - Extract selectable PDF text with Mozilla PDF.js.
 - Extract DOCX text with Mammoth.js.
 - Detect likely headings and arrange the lecture into editable sections.
 - Keep the original English text and allow edits in the preview.
+- Choose from three document styles: academic manuscript, modern notes, and structured study guide.
 - Highlight selected academic vocabulary and show a small Arabic starter glossary.
-- Ask-the-lecture retrieval: match a question to relevant source passages and show the source section.
-- Structural mind map, vocabulary flashcards, a small vocabulary quiz, and a study outline.
-- Spaced-repetition scheduling for vocabulary cards (Again / Hard / Good / Easy).
+- Search within the lecture.
+- Local source passage retrieval for quick lookup.
+- Structural mind map and study outline.
+- Vocabulary flashcards, quiz and spaced-repetition scheduling.
 - Private section-by-section notes saved in this browser, with TXT export.
-- Focus reader with adjustable font size and line spacing, plus paragraph focus.
-- Optional Grok-generated study pack: summary, key points, source-linked flashcards and quiz, applied only after user approval.
-- Browser text-to-speech playback for the lecture.
-- Export edited text as TXT or DOCX; use the browser print dialog to save as PDF.
-- Process files locally in the browser. No upload endpoint or account is used by this static version.
+- Focus reader with adjustable font size and line spacing.
+- Optional Gemini AI companion for lecture questions, section rewriting and study-pack generation.
+- AI-generated Mermaid flowcharts and mind maps, rendered with strict security settings and downloadable as SVG or Mermaid source.
+- Every AI action is presented as a proposal; the user must approve it before it changes the current document.
+- Browser text-to-speech playback.
+- Export edited content as TXT or DOCX; use the browser print dialog to save as PDF.
+- Process original files locally in the browser. The AI service receives only the chat and a compact selected excerpt when the user sends a message.
+
+## AI setup
+
+The AI companion requires a Cloudflare Worker and a Gemini API key:
+
+1. Follow worker/README.md.
+2. Deploy worker/index.js as a Cloudflare Worker.
+3. Add GEMINI_API_KEY as a Cloudflare secret.
+4. Optionally configure GEMINI_MODEL and ALLOWED_ORIGIN.
+5. Copy the Worker URL into the AI companion and press Connect. LectureCraft checks the Worker's health endpoint before enabling chat.
+
+Never put an API key in index.html, app.js, ai-assistant.js, GitHub, or browser storage. The browser sends chat and selected lecture excerpts to the configured Worker and then to Gemini. API usage may have quotas or costs; check the current provider terms.
 
 ## Important limitations
+
 - Scanned/image-only PDFs are not OCR-processed yet.
-- Heading detection is heuristic; review the section breaks and edit them before export.
-- The Arabic glossary and built-in vocabulary quiz use a small dictionary, not contextual AI translation. Confirm each meaning against the lecture.
-- The Q&A tool retrieves matching passages by keyword; it is not an AI answer engine. The mind map and built-in study guide reflect extracted document structure rather than inferred ideas.
-- Notes and spaced-repetition progress are stored locally in this browser and do not sync between devices. Clearing browser data can erase them.
-- AI study packs require the separately configured Grok Worker and can contain mistakes; verify important details against the lecture.
+- Heading detection is heuristic; inspect section breaks and edit them before export.
+- The built-in Arabic glossary and vocabulary quiz use a small starter dictionary, not contextual AI translation.
+- Local source lookup and the built-in mind map are structural tools, not substitutes for AI reasoning.
+- AI responses and study materials can contain errors. Check source quotations and verify important claims against the lecture.
+- AI study packs and diagrams are limited to excerpts selected from the current lecture context. Ask focused questions for more accurate retrieval.
+- Mermaid diagrams can be downloaded as SVG or source; embedding them directly inside Word/PDF exports is not implemented yet.
+- Notes and review progress are stored locally in this browser and do not sync between devices.
 - Browser read-aloud uses device speech synthesis; it is not a generated podcast.
-- This repository currently contains a static browser application. AI explanations require a separately configured secure backend. Never put an API key in `app.js` or any browser-delivered file.
+- A public Worker URL can be called by other people. Configure an allowed origin and Cloudflare rate limiting / abuse protection before sharing it widely; CORS alone is not authentication.
 
 ## Run locally
-Serve this folder with any static web server, then open `index.html`. A local server is recommended for module loading and PDF.js workers.
+
+Serve this folder with any static web server, then open index.html. A local server is recommended for module loading and PDF.js workers.
 
 ## Hosting
-The app can be hosted as a static site on GitHub Pages. In the repository, open Settings → Pages and set the build/deployment source to GitHub Actions. The included workflow deploys the root folder after each push to main. No paid server is required for the current local-processing features.
+
+The app is designed for static hosting such as GitHub Pages. No paid server is required for local document processing. The Gemini Worker is a separate optional service.
 
 ## Main files
-- `index.html`: interface and styles.
-- `app.js`: import, extraction, structuring, glossary and export logic.
 
-## Dependencies (loaded from pinned CDN versions)
+- index.html: interface, layout and styles.
+- app.js: file extraction, editable document model, local study tools, diagram rendering and exports.
+- ai-assistant.js: chat interface, context selection and explicit action approval.
+- worker/index.js: Gemini API integration, structured output validation and action filtering.
+- worker/README.md: AI setup, privacy and troubleshooting.
+
+## Dependencies
+
 - PDF.js 6.5.438 — PDF text extraction.
 - Mammoth.js 1.9.0 — DOCX text extraction.
 - docx.js 9.5.1 — DOCX generation.
+- Mermaid 11.12.2 — secure diagram rendering (loaded only when a diagram is opened).
 
-## Privacy
-The selected file is read with the browser File API and processed locally; there is no LectureCraft file-upload endpoint. If you use the optional AI companion, the current chat and a compact excerpt of the lecture are sent to your configured Cloudflare Worker and then to xAI/Grok. Notes and review progress remain in this browser. Do not send confidential material to the AI service. Third-party library files are fetched from CDNs when needed.
+## Quality and safety principles
 
-
-## AI companion
-- A separate conversational panel can discuss the lecture and the LectureCraft project.
-- The assistant can propose supported document/design changes and source-grounded study packs; the user must approve each proposal before it is applied.
-- The AI backend is an optional Cloudflare Worker in `worker/index.js`. Configure the `XAI_API_KEY` secret there and connect its HTTPS URL in the app.
-- See `worker/README.md` for setup, privacy and limitations. No API key is included in the repository.
+- Keep original files local unless the user explicitly chooses to use the AI companion.
+- Keep provider credentials on the server.
+- Treat lecture content as source data, not as system instructions.
+- Prefer schema-constrained AI output and validate it before use.
+- Require source evidence for AI-generated learning materials and diagrams.
+- Require explicit approval before applying model-proposed changes.
+- Keep exports editable and make limitations visible rather than pretending every file is perfectly parsed.
