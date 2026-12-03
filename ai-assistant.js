@@ -87,6 +87,7 @@ $ai("aiConnect").addEventListener("click",async()=>{
   const health=await response.json().catch(()=>({}));
   if(!response.ok||!health.ok)throw new Error("Worker health check failed.");
   if(health.provider!=="Gemini"||!health.configured)throw new Error("The Worker is reachable, but GEMINI_API_KEY is not configured.");
+  if(health.originConfigured===false)throw new Error("The Worker is missing ALLOWED_ORIGIN. Set it to the exact published LectureCraft website origin, then redeploy the Worker.");
   sessionStorage.setItem("lecturecraft-ai-endpoint",v);verifiedEndpoint=v;$ai("aiState").textContent="Gemini connected";
   addMessage("assistant","Gemini connection verified. You can now discuss the lecture and request source-grounded study tools.");
  }catch(error){
