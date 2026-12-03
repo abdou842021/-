@@ -8,7 +8,8 @@ This Cloudflare Worker provides the private server-side connection between Lectu
 2. Deploy the contents of `worker/index.js` as the Worker entry point.
 3. In **Settings → Variables and Secrets**, add a secret named `GEMINI_API_KEY`.
 4. Optionally add a plain-text variable named `GEMINI_MODEL` (default: `gemini-3.8-flash`).
-5. Optionally add `ALLOWED_ORIGIN` with the exact origin of your published site, for example `https://YOUR-USERNAME.github.io`. Do not include a page path or trailing slash.
+5. Optionally add `GEMINI_TTS_MODEL` (default: `gemini-3.8-flash-tts`) if your project has access to another supported Gemini TTS model.
+6. Optionally add `ALLOWED_ORIGIN` with the exact origin of your published site, for example `https://YOUR-USERNAME.github.io`. Do not include a page path or trailing slash.
 6. Deploy, then copy the Worker HTTPS URL into LectureCraft and press **Connect**. The app checks the Worker's `/health` endpoint before marking it connected.
 
 With Wrangler, from the repository root:
@@ -24,6 +25,7 @@ To use a different model, configure `GEMINI_MODEL` as a Worker variable. Keep al
 
 - `GET /health`: reports whether the Worker is reachable and whether its Gemini secret is configured. It never returns the secret.
 - `POST /chat`: sends the conversation and a compact, relevance-selected lecture excerpt to Gemini.
+- `POST /audio`: converts a short transcript segment into a complete WAV file using the Gemini Interactions API and `GEMINI_TTS_MODEL` (defaults to `gemini-3.8-flash-tts`). Accepts one segment of up to 3,200 characters and an allowlisted voice/style; returns base64 WAV data. The browser combines the segments into chapter and full-lecture files.
 - Uses Gemini structured JSON output so the browser receives a predictable response shape.
 - Validates supported actions before returning them to the browser.
 - Requires exact source quotations for factual AI answers, section rewrites, diagrams, flashcards and quiz questions; the Worker verifies each quotation against the supplied excerpt.
@@ -38,7 +40,7 @@ The Worker does not commit source-code changes or deploy the website.
 
 When the AI companion is used, the recent chat and selected lecture excerpts are sent to this Worker and then to Google Gemini. The original file is processed in the browser and is not uploaded as a file by this app. The Worker has no database and does not intentionally retain chat history.
 
-Gemini API usage may be subject to quotas, account eligibility, and billing. Check the current terms and pricing for your Google AI Studio project. A public Worker URL can be called by other people; configure `ALLOWED_ORIGIN` for browser-origin control and add Cloudflare rate limiting / abuse protection before sharing the site widely. CORS is not authentication and does not prevent direct non-browser requests.
+Gemini text and TTS API usage may be subject to quotas, account eligibility, data-use terms, and billing. The TTS free tier is subject to availability and limits; never promise unlimited free generation. Check current terms and pricing for your Google AI Studio project. A public Worker URL can be called by other people; configure `ALLOWED_ORIGIN` for browser-origin control and add Cloudflare rate limiting / abuse protection before sharing the site widely. CORS is not authentication and does not prevent direct non-browser requests.
 
 ## Troubleshooting
 
