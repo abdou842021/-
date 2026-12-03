@@ -202,13 +202,10 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
-      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY), audioTts: Boolean(env.GEMINI_API_KEY), audioModel: env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts" }, { headers });
+      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY), audioTts: Boolean(env.GEMINI_API_KEY), audioModel: env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts", audioReady: Boolean(env.EDGE_TTS_URL || env.GEMINI_API_KEY), audioProviders: { edge: Boolean(env.EDGE_TTS_URL), gemini: Boolean(env.GEMINI_API_KEY), device: true } }, { headers });
     }
 
     if (url.pathname === "/audio" && request.method === "POST") {
-      if (!env.GEMINI_API_KEY) {
-        return Response.json({ error: "Missing GEMINI_API_KEY Worker secret" }, { status: 503, headers });
-      }
       try {
         const rawBody = await readLimitedBody(request, 12000);
         if (new TextEncoder().encode(rawBody).byteLength > 12000) {
@@ -219,39 +216,59 @@ export default {
         }
         const body = JSON.parse(rawBody);
         const transcript = typeof body.text === "string" ? body.text.trim() : "";
-        const voices = ["Zephyr","Puck","Charon","Kore","Fenrir","Leda","Orus","Aoede","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"];
+        const edgeVoices = ["en-US-AriaNeural","en-US-GuyNeural","en-GB-SoniaNeural","en-GB-RyanNeural","ar-SA-ZariyahNeural","ar-EG-SalmaNeural","ar-SA-HamedNeural"];
         const styles = [
           "Clear educational narration, measured pace, articulate pronunciation.",
           "Calm audiobook narration, natural pauses, steady pace.",
-          "Engaging teacher-style narration, expressive but clear, natural pace."
+          "Engaging, lively teaching narration, expressive but clear, natural pace."
         ];
         if (transcript.length < 2 || transcript.length > 3200) {
           return Response.json({ error: "Each audio segment must contain between 2 and 3,200 characters." }, { status: 400, headers });
         }
-        const voice = voices.includes(body.voice) ? body.voice : "Charon";
+        const voice = edgeVoices.includes(body.voice) ? body.voice : "en-US-AriaNeural";
         const style = styles.includes(body.style) ? body.style : styles[0];
+
+        // Primary provider: self-hosted Edge TTS relay. The shared token is only sent server-to-server.
+        if (env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET) {
+          try {
+            const edgeUrl = env.EDGE_TTS_URL.trim().replace(/\\/+$/, "") + "/synthesize";
+            const edgeResponse = await fetch(edgeUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-lecturecraft-token": env.EDGE_TTS_SHARED_SECRET },
+              body: JSON.stringify({ text: transcript, voice, style }),
+              signal: AbortSignal.timeout(120000)
+            });
+            if (edgeResponse.ok) {
+              const edgeData = await edgeResponse.json();
+              if (typeof edgeData.audioBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(edgeData.audioBase64) && edgeData.audioBase64.length <= 12000000) {
+                return Response.json({ audioBase64: edgeData.audioBase64, mimeType: "audio/mpeg", provider: "Edge TTS" }, { headers });
+              }
+            }
+          } catch {
+            // Continue to Gemini if the Edge relay is sleeping, unavailable, or rate-limited.
+          }
+        }
+
+        // Secondary provider: Gemini TTS. It is optional and may be quota-limited.
+        if (!env.GEMINI_API_KEY) {
+          return Response.json({ error: "Edge TTS is unavailable and Gemini TTS is not configured. Use the device Listen tool for playback." }, { status: 503, headers });
+        }
+        const geminiVoice = voice.startsWith("ar-") ? "Kore" : "Charon";
         const model = /^[a-zA-Z0-9._-]+$/.test(env.GEMINI_TTS_MODEL || "") ? env.GEMINI_TTS_MODEL : "gemini-3.8-flash-tts";
         const providerResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
           body: JSON.stringify({
             model,
-            input: [{
-              type: "user_input",
-              content: [{
-                type: "text",
-                text: transcript,
-                annotations: [{ type: "speech_metadata", style }]
-              }]
-            }],
+            input: [{ type: "user_input", content: [{ type: "text", text: transcript, annotations: [{ type: "speech_metadata", style }] }] }],
             response_format: { type: "audio" },
-            generation_config: { speech_config: [{ voice }] }
+            generation_config: { speech_config: [{ voice: geminiVoice }] }
           }),
           signal: AbortSignal.timeout(90000)
         });
         if (!providerResponse.ok) {
           return Response.json(
-            { error: providerResponse.status === 429 ? "Gemini audio quota or rate limit reached. Try again later." : "Gemini speech generation failed. Check that the selected TTS model is available for this API key.", providerStatus: providerResponse.status },
+            { error: providerResponse.status === 429 ? "Edge TTS is unavailable and Gemini audio quota or rate limit was reached. Try later or use device playback." : "Both configured audio providers are unavailable. Use device playback or check the Worker settings.", providerStatus: providerResponse.status },
             { status: providerResponse.status === 429 ? 429 : 502, headers }
           );
         }
@@ -261,9 +278,9 @@ export default {
           .filter(part => part?.type === "audio" && typeof part.data === "string");
         const audioBase64 = payload.output_audio?.data || audioParts[audioParts.length - 1]?.data;
         if (!audioBase64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64) || audioBase64.length > 16000000) {
-          return Response.json({ error: "The speech model returned no valid WAV audio. Try a shorter section." }, { status: 502, headers });
+          return Response.json({ error: "Gemini returned no valid audio. Try a shorter passage." }, { status: 502, headers });
         }
-        return Response.json({ audioBase64, mimeType: "audio/wav", model }, { headers });
+        return Response.json({ audioBase64, mimeType: "audio/wav", provider: "Gemini", model }, { headers });
       } catch (error) {
         const timeout = error?.name === "TimeoutError";
         return Response.json(
