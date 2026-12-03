@@ -1,28 +1,48 @@
-# LectureCraft AI Worker (Cloudflare)
+# LectureCraft AI Worker — Gemini
 
-This Worker provides the LectureCraft chat endpoint using Grok. The browser never receives the xAI API key.
+This Cloudflare Worker provides the private server-side connection between LectureCraft and the Gemini API. The browser never receives the Gemini API key.
 
-## Setup
-1. Create a Cloudflare Worker and paste `worker/index.js` into its editor, or deploy this file with Wrangler.
-2. Add your xAI API key as a Worker secret named `XAI_API_KEY`. Never put it in GitHub, the website, or a chat message.
-3. Deploy the Worker and copy its HTTPS URL.
-4. Open LectureCraft, paste the Worker URL into the AI companion's connection field, and connect.
+## Deploy
 
-For Wrangler, from this repository root:
+1. Create a Cloudflare Worker.
+2. Deploy the contents of `worker/index.js` as the Worker entry point.
+3. In **Settings → Variables and Secrets**, add a secret named `GEMINI_API_KEY`.
+4. Optionally add a plain-text variable named `GEMINI_MODEL` (default: `gemini-3.8-flash`).
+5. Optionally add `ALLOWED_ORIGIN` with the exact origin of your published site, for example `https://YOUR-USERNAME.github.io`. Do not include a page path or trailing slash.
+6. Deploy, then copy the Worker HTTPS URL into LectureCraft and press **Connect**. The app checks the Worker's `/health` endpoint before marking it connected.
+
+With Wrangler, from the repository root:
 
 ```sh
 npx wrangler deploy worker/index.js --name lecturecraft-ai
-npx wrangler secret put XAI_API_KEY
+npx wrangler secret put GEMINI_API_KEY
 ```
 
-The Worker calls the xAI API at `https://api.x.ai/v1/chat/completions` with model `grok-4.7` and JSON response mode. API use is billed according to xAI's current usage-based pricing; it is not guaranteed to be free. Check the provider's current account eligibility, terms, pricing, and billing requirements before enabling API access.
+To use a different model, configure `GEMINI_MODEL` as a Worker variable. Keep all API keys in Cloudflare Secrets; never put them in `index.html`, `app.js`, GitHub, or browser storage.
 
-## Privacy
-When AI chat is used, the current conversation and a compact excerpt of the loaded lecture (title, section headings and the first eight paragraphs per section) are sent to this Worker and then to xAI. The lecture is not sent until the user sends a chat message. The Worker has no database and does not retain chat history by design. Do not upload confidential or sensitive material.
+## API behavior
 
-## Supported approved actions
-- Change the document page design and vocabulary display options.
-- Rewrite one selected lecture section, after the user approves the proposal.
-- Create a source-grounded study pack containing a summary, key points, flashcards and a quiz, after approval.
+- `GET /health`: reports whether the Worker is reachable and whether its Gemini secret is configured. It never returns the secret.
+- `POST /chat`: sends the conversation and a compact, relevance-selected lecture excerpt to Gemini.
+- Uses Gemini structured JSON output so the browser receives a predictable response shape.
+- Validates supported actions before returning them to the browser.
+- Requires exact source quotations for generated diagrams, flashcards and quiz questions.
+- Limits request size, message count, per-message length, and lecture context size; applies a request timeout.
+- Supports approved actions only: document design changes, rewriting a selected section, creating a study pack, and creating a Mermaid diagram.
+- The browser must display each proposed change and wait for the user's explicit **Approve and apply** action.
 
-The chat can discuss future website features, but it cannot commit website source-code changes or deploy the site. Those require a separate development workflow.
+The Worker does not commit source-code changes or deploy the website.
+
+## Privacy and cost
+
+When the AI companion is used, the recent chat and selected lecture excerpts are sent to this Worker and then to Google Gemini. The original file is processed in the browser and is not uploaded as a file by this app. The Worker has no database and does not intentionally retain chat history.
+
+Gemini API usage may be subject to quotas, account eligibility, and billing. Check the current terms and pricing for your Google AI Studio project. A public Worker URL can be called by other people; configure `ALLOWED_ORIGIN` for browser-origin control and add Cloudflare rate limiting / abuse protection before sharing the site widely. CORS is not authentication and does not prevent direct non-browser requests.
+
+## Troubleshooting
+
+- **Connection failed:** check the exact Worker URL and confirm that `GET /health` returns `configured: true`.
+- **Missing key:** add `GEMINI_API_KEY` as a Cloudflare secret, then redeploy.
+- **429 / quota response:** wait and retry later; check Gemini project quotas.
+- **Large request:** ask a narrower question or use a smaller lecture section.
+- **Diagram not rendered:** ask the AI to simplify the diagram; Mermaid rendering is restricted to supported flowcharts and mind maps.
