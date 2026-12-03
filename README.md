@@ -27,7 +27,7 @@ See [QUALITY_AUDIT.md](QUALITY_AUDIT.md) for the adversarial review, known limit
 - Downloadable Markdown study packs containing the AI summary, key points, flashcards and quiz.
 - Every AI action is presented as a proposal; the user must approve it before it changes the current document.
 - Browser text-to-speech playback.
-- Gemini TTS lecture audio: chapter-by-chapter playback and WAV downloads, plus a combined lecture WAV export. Requires the configured Cloudflare Worker and Gemini TTS model access.
+- Gemini TTS long-lecture audio: splits the lecture into short sequential requests, retries transient failures, exports chapter WAVs and a combined WAV, and supports up to 60,000 extracted characters / 48 segments per run (sufficient for a half-hour narration in typical cases). Requires the configured Cloudflare Worker and Gemini TTS model access.
 - Export edited content as TXT or DOCX; use the browser print dialog to save as PDF.
 - Process original files locally in the browser. The AI service receives only the chat and a compact selected excerpt when the user sends a message.
 
