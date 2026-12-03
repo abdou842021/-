@@ -102,6 +102,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
  .actions button{flex:1}
  .preview-head{align-items:flex-start}
 }
+@media print{body.print-slides>*:not(main){display:none!important}body.print-slides main.workspace>:not(#studio){display:none!important}body.print-slides #studio{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}body.print-slides #studio>.studio-heading,body.print-slides #studio>.studio-grid,body.print-slides #studio>.studio-output>.slide-actions{display:none!important}body.print-slides .studio-output{border:0!important;padding:0!important;background:white!important}body.print-slides .slide-card{break-after:page;page-break-after:always;min-height:85vh;border:0!important;box-shadow:none!important;border-radius:0!important;padding:15mm!important}body.print-slides .slide-card:last-child{break-after:auto;page-break-after:auto}body.print-slides .slide-card h2{font-size:28pt!important}body.print-slides .slide-card li{font-size:18pt!important;line-height:1.5!important}}
 @media(prefers-reduced-motion:reduce){
  html{scroll-behavior:auto}
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -164,6 +165,7 @@ mark.search-hit{background:#ffe08a;color:#213b3b;border-radius:3px;padding:0 1px
 <button class="studio-tile" data-tool="notes"><span class="tile-icon">✎</span><b>My notes</b><small>Keep private notes for each section</small></button>
 <button class="studio-tile" data-tool="focus"><span class="tile-icon">▣</span><b>Focus reader</b><small>Read with adjustable text and line focus</small></button>
 <button class="studio-tile" data-tool="pack"><span class="tile-icon">✧</span><b>AI study pack</b><small>Source-based summary, cards and quiz</small></button>
+<button class="studio-tile" data-tool="slides"><span class="tile-icon">▤</span><b>AI slide deck</b><small>Build teachable slides with source notes</small></button>
 </div>
 <div class="studio-output" id="studioOutput"><div class="output-kicker">SOURCE SEARCH</div><h3>Find evidence in your lecture</h3><p class="output-help">Search for words or concepts and inspect the matching passages. This tool retrieves source text; it does not generate an AI answer.</p><div class="ask-row"><input id="question" type="text" placeholder="Search for a term or concept in this lecture…"><button class="primary" id="askButton" style="width:auto;margin:0">Find passages</button></div><div id="answer" class="answer-area"></div></div>
 </section>
