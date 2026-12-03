@@ -35,7 +35,7 @@ See [QUALITY_AUDIT.md](QUALITY_AUDIT.md) for the adversarial review, known limit
 
 The AI companion requires a Cloudflare Worker and a Gemini API key:
 
-1. Follow worker/README.md. For the Edge TTS primary provider, deploy the optional `edge-tts-service` folder using the included `render.yaml`, then configure its URL and shared secret in the Cloudflare Worker.
+1. Follow worker/README.md. The Edge TTS relay is hosted as a Render web service; configure its URL and shared secret in the Cloudflare Worker.
 2. Deploy worker/index.js as a Cloudflare Worker.
 3. Add GEMINI_API_KEY as a Cloudflare secret.
 4. Optionally configure GEMINI_MODEL; set ALLOWED_ORIGIN to the exact published website origin before using chat or generated audio.
@@ -65,7 +65,7 @@ Serve this folder with any static web server, then open index.html. A local serv
 
 ## Hosting
 
-The app is designed for static hosting such as GitHub Pages. Before the first deployment, open repository Settings → Pages → Build and deployment and select GitHub Actions as the source. The repository workflow then publishes updates from main. No paid server is required for local document processing. The Gemini Worker is a separate optional service.
+LectureCraft is deployed as a Render Static Site at `https://lecturecraft-web.onrender.com`, connected to this repository's `main` branch with automatic deploys. The Edge TTS relay is a separate Render web service. The static site and browser-side document processing use Render's free static hosting tier; usage still counts against the workspace's included bandwidth and build allowances. The Gemini Worker is a separate Cloudflare service and must be configured before AI chat or generated audio can work.
 
 ## Main files
 
