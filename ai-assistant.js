@@ -1,5 +1,5 @@
 const $ai=id=>document.getElementById(id);
-const messages=[];let pendingAction=null,busy=false;
+const messages=[];let pendingAction=null,busy=false,verifiedEndpoint=null;
 
 function addMessage(role,text){
  const el=document.createElement("div");el.className="ai-msg "+(role==="user"?"user":"assistant");
@@ -27,12 +27,12 @@ async function send(){
  if(busy)return;
  const input=$ai("aiInput"),text=input.value.trim();if(!text)return;
  const endpoint=$ai("aiEndpoint").value.trim().replace(/\/$/,"");
- if(!endpoint){addMessage("assistant","Connect your Gemini Worker URL first.");return;}
+ if(!endpoint||endpoint!==verifiedEndpoint){addMessage("assistant","Connect and verify this Gemini Worker URL before sending lecture content.");return;}
  busy=true;$ai("aiSend").disabled=true;input.value="";addMessage("user",text);
  messages.push({role:"user",parts:[{text}]});
  const context=window.LectureCraftAPI?.getContext?.(text)||null;
  try{
-  const response=await fetch(endpoint+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages.slice(-16),context})});
+  const response=await fetch(endpoint+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages.slice(-16),context}),signal:AbortSignal.timeout(50000)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||("AI service returned "+response.status));
   if(typeof data.reply!=="string")throw new Error("The AI service returned an unexpected response.");
@@ -46,18 +46,20 @@ async function send(){
 $ai("aiSend").addEventListener("click",send);
 $ai("aiInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
 $ai("aiConnect").addEventListener("click",async()=>{
- const v=$ai("aiEndpoint").value.trim().replace(/\/$/,"");
- if(!/^https:\/\//i.test(v)){addMessage("assistant","Enter the HTTPS URL of your deployed Gemini Worker.");return;}
+ const raw=$ai("aiEndpoint").value.trim().replace(/\/$/,"");
+ let v;
+ try{const parsed=new URL(raw);if(parsed.protocol!=="https:"||parsed.pathname!=="/"||parsed.search||parsed.hash)throw new Error("Use the root HTTPS URL of your Gemini Worker.");v=parsed.origin;}
+ catch(error){addMessage("assistant",error.message||"Enter a valid HTTPS URL for your Gemini Worker.");return;}
  const button=$ai("aiConnect");button.disabled=true;$ai("aiState").textContent="Checking connection…";
  try{
   const response=await fetch(v+"/health",{method:"GET"});
   const health=await response.json().catch(()=>({}));
   if(!response.ok||!health.ok)throw new Error("Worker health check failed.");
   if(health.provider!=="Gemini"||!health.configured)throw new Error("The Worker is reachable, but GEMINI_API_KEY is not configured.");
-  sessionStorage.setItem("lecturecraft-ai-endpoint",v);$ai("aiState").textContent="Gemini connected";
+  sessionStorage.setItem("lecturecraft-ai-endpoint",v);verifiedEndpoint=v;$ai("aiState").textContent="Gemini connected";
   addMessage("assistant","Gemini connection verified. You can now discuss the lecture and request source-grounded study tools.");
  }catch(error){
-  $ai("aiState").textContent="Connection failed";
+  verifiedEndpoint=null;$ai("aiState").textContent="Connection failed";
   addMessage("assistant","I could not verify the Gemini Worker. Check its URL and GEMINI_API_KEY secret. ("+error.message+")");
  }finally{button.disabled=false;}
 });
@@ -66,4 +68,4 @@ $ai("aiClear").addEventListener("click",()=>{
  addMessage("assistant","Conversation cleared. What would you like to discuss?");
 });
 const saved=sessionStorage.getItem("lecturecraft-ai-endpoint");
-if(saved){$ai("aiEndpoint").value=saved;$ai("aiState").textContent="Gemini endpoint saved for this tab";}
+if(saved){$ai("aiEndpoint").value=saved;$ai("aiState").textContent="Saved URL — verify before use";}
