@@ -105,6 +105,23 @@ function cleanAction(value, context) {
     };
   }
 
+  if (value.type === "create_slides") {
+    if (!Array.isArray(value.slides)) return null;
+    const slides = value.slides.slice(0, 18).filter(slide =>
+      slide && typeof slide.title === "string" && Array.isArray(slide.bullets) &&
+      slide.bullets.length >= 2 && slide.bullets.length <= 6 &&
+      Number.isInteger(slide.sectionIndex) && sourceContains(context, slide.sectionIndex, slide.sourceQuote)
+    ).map(slide => ({
+      title: slide.title.slice(0, 160),
+      bullets: slide.bullets.filter(x => typeof x === "string").slice(0, 6).map(x => x.slice(0, 400)),
+      narration: String(slide.narration || "").slice(0, 1200),
+      sectionIndex: slide.sectionIndex,
+      sourceQuote: slide.sourceQuote.trim().slice(0, 500)
+    })).filter(slide => slide.bullets.length >= 2);
+    if (slides.length < 3) return null;
+    return { type: "create_slides", title: String(value.title || "Lecture presentation").slice(0, 180), slides };
+  }
+
   if (value.type === "create_diagram") {
     const code = typeof value.mermaid === "string" ? value.mermaid.trim() : "";
     const kind = value.diagramType;
@@ -141,7 +158,7 @@ const outputSchema = {
           type: "object",
           additionalProperties: false,
           properties: {
-            type: { type: "string", enum: ["set_design", "rewrite_section", "create_study_pack", "create_diagram"] },
+            type: { type: "string", enum: ["set_design", "rewrite_section", "create_study_pack", "create_diagram", "create_slides"] },
             style: { type: "string", enum: ["manuscript", "modern", "study"] },
             highlight: { type: "boolean" },
             glossary: { type: "boolean" },
@@ -159,6 +176,7 @@ const outputSchema = {
               question: { type: "string" }, options: { type: "array", items: { type: "string" } }, answerIndex: { type: "integer" },
               explanation: { type: "string" }, sectionIndex: { type: "integer" }, sourceQuote: { type: "string" }
             }, required: ["question", "options", "answerIndex", "explanation", "sectionIndex", "sourceQuote"] } },
+            slides: { type: "array", items: { type: "object", additionalProperties: false, properties: { title: { type: "string" }, bullets: { type: "array", items: { type: "string" } }, narration: { type: "string" }, sectionIndex: { type: "integer" }, sourceQuote: { type: "string" } }, required: ["title", "bullets", "narration", "sectionIndex", "sourceQuote"] } },
             diagramType: { type: "string", enum: ["flowchart", "mindmap"] },
             mermaid: { type: "string" },
             sourceQuote: { type: "string" }
@@ -237,8 +255,9 @@ export default {
         "Do not claim to edit website source code or deploy the website.",
         "Only propose a supported action when the user explicitly requests that change.",
         "Every rewrite must preserve the source meaning and include an exact sourceQuote copied from its section. Every study-pack card and quiz question must have a valid sectionIndex and an exact sourceQuote copied from that section.",
+        "Only create a slide deck when explicitly requested. Create 4 to 12 slides with a logical teaching sequence, concise titles, 2 to 5 bullets, a short optional narration, and an exact sourceQuote with sectionIndex for each slide. Each quote must be copied from the indicated section.",
         "Only create a diagram when explicitly requested. Use Mermaid flowchart TD/LR or mindmap syntax. Keep labels concise and grounded in the source. Include a valid sectionIndex and an exact sourceQuote copied from that section.",
-        "Supported action types: set_design, rewrite_section, create_study_pack, create_diagram.",
+        "Supported action types: set_design, rewrite_section, create_study_pack, create_diagram, create_slides.",
         "Return JSON matching the required response schema. Set action to null for ordinary discussion.",
         "Lecture context JSON: " + contextText
       ].join("\n");
