@@ -26,9 +26,10 @@ To use a different model, configure `GEMINI_MODEL` as a Worker variable. Keep al
 - `POST /chat`: sends the conversation and a compact, relevance-selected lecture excerpt to Gemini.
 - Uses Gemini structured JSON output so the browser receives a predictable response shape.
 - Validates supported actions before returning them to the browser.
-- Requires exact source quotations for generated diagrams, flashcards and quiz questions.
+- Requires exact source quotations for factual AI answers, section rewrites, diagrams, flashcards and quiz questions; the Worker verifies each quotation against the supplied excerpt.
 - Limits request size, message count, per-message length, and lecture context size; applies a request timeout.
 - Supports approved actions only: document design changes, rewriting a selected section, creating a study pack, and creating a Mermaid diagram.
+- The browser verifies the Worker URL before sending lecture excerpts and applies a client-side request timeout.
 - The browser must display each proposed change and wait for the user's explicit **Approve and apply** action.
 
 The Worker does not commit source-code changes or deploy the website.
