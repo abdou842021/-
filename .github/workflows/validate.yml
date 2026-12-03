@@ -48,3 +48,4 @@ jobs:
           node --check app.js
           node --check ai-assistant.js
           node --input-type=module --check < worker/index.js
+          node --check edge-tts-service/server.js
