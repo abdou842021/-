@@ -114,6 +114,9 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .ai-source small{font-size:10px;color:#8b7046;margin:0}
 .ai-source p{font:12px/1.6 Georgia,serif;color:#415650;margin:5px 0 0;white-space:pre-wrap}
 
+
+mark.search-hit{background:#ffe08a;color:#213b3b;border-radius:3px;padding:0 1px;box-shadow:0 0 0 2px #ffe08a}
+
 </style>
 </head>
 <body>
@@ -144,8 +147,8 @@ button:disabled{cursor:not-allowed;opacity:.5}
 <section class="studio" id="studio">
 <div class="studio-heading"><div><div class="eyebrow">Your learning studio</div><h2>Explore this lecture</h2><p>Turn the source into study tools. Outputs stay grounded in the text you uploaded.</p></div><span class="source-chip">⌑ 1 source · Private session</span></div>
 <div class="studio-grid">
-<button class="studio-tile active" data-tool="ask"><span class="tile-icon">⌕</span><b>Ask the lecture</b><small>Find answers with source excerpts</small></button>
-<button class="studio-tile" data-tool="map"><span class="tile-icon">✣</span><b>Mind map</b><small>See topics and their connections</small></button>
+<button class="studio-tile active" data-tool="ask"><span class="tile-icon">⌕</span><b>Find in lecture</b><small>Search the source and inspect matching passages</small></button>
+<button class="studio-tile" data-tool="map"><span class="tile-icon">✣</span><b>Lecture outline</b><small>Browse headings and key paragraphs</small></button>
 <button class="studio-tile" data-tool="diagram"><span class="tile-icon">⌘</span><b>AI diagrams</b><small>Build flowcharts from lecture ideas</small></button>
 <button class="studio-tile" data-tool="cards"><span class="tile-icon">▤</span><b>Flashcards</b><small>Recall key terms and meanings</small></button>
 <button class="studio-tile" data-tool="quiz"><span class="tile-icon">✓</span><b>Quick quiz</b><small>Check what you understood</small></button>
@@ -156,7 +159,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
 <button class="studio-tile" data-tool="focus"><span class="tile-icon">▣</span><b>Focus reader</b><small>Read with adjustable text and line focus</small></button>
 <button class="studio-tile" data-tool="pack"><span class="tile-icon">✧</span><b>AI study pack</b><small>Source-based summary, cards and quiz</small></button>
 </div>
-<div class="studio-output" id="studioOutput"><div class="output-kicker">SOURCE Q&amp;A</div><h3>Ask a question about your lecture</h3><p class="output-help">Answers are found by matching your question to the most relevant passages in your uploaded source. Check the cited passage before relying on an answer.</p><div class="ask-row"><input id="question" type="text" placeholder="e.g. What are the main causes discussed?"><button class="primary" id="askButton" style="width:auto;margin:0">Find in source</button></div><div id="answer" class="answer-area"></div></div>
+<div class="studio-output" id="studioOutput"><div class="output-kicker">SOURCE SEARCH</div><h3>Find evidence in your lecture</h3><p class="output-help">Search for words or concepts and inspect the matching passages. This tool retrieves source text; it does not generate an AI answer.</p><div class="ask-row"><input id="question" type="text" placeholder="Search for a term or concept in this lecture…"><button class="primary" id="askButton" style="width:auto;margin:0">Find passages</button></div><div id="answer" class="answer-area"></div></div>
 </section>
 
 <section class="ai-assistant" id="aiAssistant">
