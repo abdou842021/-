@@ -16,6 +16,12 @@ jobs:
         run: |
           test -s index.html
           test -s app.js
+          test -s ai-assistant.js
+          test -s worker/index.js
           grep -q 'type="module" src="./app.js"' index.html
+          grep -q 'data-tool="pack"' index.html
       - name: Check JavaScript syntax
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check ai-assistant.js
+          node --check worker/index.js
