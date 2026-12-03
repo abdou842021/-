@@ -160,7 +160,7 @@ function selectStudio(tool){
  document.querySelectorAll(".studio-tile").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
  if(!state.sections.length){studioOutput.innerHTML='<div class="output-kicker">ADD A SOURCE FIRST</div><h3>Your study tools are waiting</h3><p class="output-help">Upload and prepare a lecture to activate the learning studio.</p>';return;}
  if(tool==="ask"){
-  studioOutput.innerHTML='<div class="output-kicker">SOURCE Q&amp;A</div><h3>Ask a question about your lecture</h3><p class="output-help">Search the most relevant passages from the uploaded source. The result includes the section where the evidence was found.</p><div class="ask-row"><input id="question" type="text" placeholder="e.g. What are the main causes discussed?"><button class="primary" id="askButton" style="width:auto;margin:0">Find in source</button></div><div id="answer" class="answer-area"></div>';
+  studioOutput.innerHTML='<div class="output-kicker">SOURCE SEARCH</div><h3>Find evidence in your lecture</h3><p class="output-help">Search for words or concepts and inspect matching passages. This tool retrieves source text; it does not generate an AI answer.</p><div class="ask-row"><input id="question" type="text" placeholder="Search for a term or concept in this lecture…"><button class="primary" id="askButton" style="width:auto;margin:0">Find passages</button></div><div id="answer" class="answer-area"></div>';
   $("askButton").addEventListener("click",answerQuestion);$("question").addEventListener("keydown",e=>{if(e.key==="Enter")answerQuestion();});
  }
  if(tool==="map")renderMindMap();
@@ -183,7 +183,7 @@ function answerQuestion(){
  target.innerHTML='<div class="output-kicker">MATCHED SOURCE PASSAGES</div>'+ranked.map((x,i)=>'<div class="evidence"><small>Evidence '+(i+1)+' · '+escapeHtml(x.heading)+'</small><p>'+escapeHtml(x.text)+'</p></div>').join("")+'<p class="studio-note">These are retrieved excerpts, not an AI-generated conclusion. Compare the passages and draw your answer from the original lecture.</p>';
 }
 function renderMindMap(){
- studioOutput.innerHTML='<div class="output-kicker">CONCEPT MAP</div><h3>'+escapeHtml(state.title)+'</h3><p class="output-help">A structural map built from the headings and opening ideas in your source.</p>'+state.sections.map(s=>'<div class="mind-branch"><b>'+escapeHtml(s.heading)+'</b>'+s.body.slice(0,2).map(p=>'<p>↳ '+escapeHtml(p.slice(0,220))+'</p>').join("")+'</div>').join("")+'<p class="studio-note">This map reflects the document structure; it does not infer relationships that are not stated in the source.</p>';
+ studioOutput.innerHTML='<div class="output-kicker">LECTURE OUTLINE</div><h3>'+escapeHtml(state.title)+'</h3><p class="output-help">A structural map built from the headings and opening ideas in your source.</p>'+state.sections.map(s=>'<div class="mind-branch"><b>'+escapeHtml(s.heading)+'</b>'+s.body.slice(0,2).map(p=>'<p>↳ '+escapeHtml(p.slice(0,220))+'</p>').join("")+'</div>').join("")+'<p class="studio-note">This map reflects the document structure; it does not infer relationships that are not stated in the source.</p>';
 }
 
 async function renderDiagram(){
