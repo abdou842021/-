@@ -19,6 +19,7 @@ LectureCraft is a browser-first workspace that turns lecture files into editable
 - Focus reader with adjustable font size and line spacing.
 - Optional Gemini AI companion for lecture questions, section rewriting and study-pack generation.
 - AI-generated Mermaid flowcharts and mind maps, rendered with strict security settings and downloadable as SVG or Mermaid source.
+- Downloadable Markdown study packs containing the AI summary, key points, flashcards and quiz.
 - Every AI action is presented as a proposal; the user must approve it before it changes the current document.
 - Browser text-to-speech playback.
 - Export edited content as TXT or DOCX; use the browser print dialog to save as PDF.
@@ -55,7 +56,7 @@ Serve this folder with any static web server, then open index.html. A local serv
 
 ## Hosting
 
-The app is designed for static hosting such as GitHub Pages. No paid server is required for local document processing. The Gemini Worker is a separate optional service.
+The app is designed for static hosting such as GitHub Pages. Before the first deployment, open repository Settings → Pages → Build and deployment and select GitHub Actions as the source. The repository workflow then publishes updates from main. No paid server is required for local document processing. The Gemini Worker is a separate optional service.
 
 ## Main files
 
