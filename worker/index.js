@@ -6,7 +6,7 @@ function corsHeaders(origin, env) {
   const allowed = (env.ALLOWED_ORIGIN || "").trim();
   return {
     "Access-Control-Allow-Origin": allowed || "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
@@ -154,6 +154,9 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers });
 
     const url = new URL(request.url);
+    if (url.pathname === "/health" && request.method === "GET") {
+      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY) }, { headers });
+    }
     if (url.pathname !== "/chat" || request.method !== "POST") {
       return Response.json({ error: "Not found" }, { status: 404, headers });
     }
