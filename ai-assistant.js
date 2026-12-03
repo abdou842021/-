@@ -29,11 +29,27 @@ function showProposal(action){
   create_diagram:"Create a "+action.diagramType+" diagram from section "+(Number(action.sectionIndex)+1)+"."
  };
  const detail=document.createElement("p");detail.textContent=descriptions[action.type]||"Apply the proposed change.";
+ box.append(title,detail);
+ const preview=document.createElement("div");preview.className="ai-proposal-preview";
+ if(action.type==="rewrite_section"){
+  const heading=document.createElement("b");heading.textContent=String(action.heading||"Rewritten section");preview.append(heading);
+  (Array.isArray(action.body)?action.body.slice(0,5):[]).forEach(line=>{const p=document.createElement("p");p.textContent=String(line);preview.append(p);});
+  const evidence=document.createElement("small");evidence.textContent="Source evidence: "+String(action.sourceQuote||"");preview.append(evidence);
+ }else if(action.type==="create_study_pack"){
+  const summary=document.createElement("p");summary.textContent=String(action.summary||"Study pack preview");preview.append(summary);
+  (Array.isArray(action.keyPoints)?action.keyPoints.slice(0,5):[]).forEach(point=>{const p=document.createElement("p");p.textContent="• "+String(point);preview.append(p);});
+ }else if(action.type==="create_diagram"){
+  const heading=document.createElement("b");heading.textContent=String(action.title||"Lecture diagram");preview.append(heading);
+  const evidence=document.createElement("p");evidence.textContent="Based on: "+String(action.sourceQuote||"");preview.append(evidence);
+ }else if(action.type==="set_design"){
+  const p=document.createElement("p");p.textContent="Selected style: "+String(action.style||"");preview.append(p);
+ }
+ if(preview.childNodes.length)box.append(preview);
  const yes=document.createElement("button");yes.textContent="Approve and apply";
  yes.onclick=()=>{try{const result=window.LectureCraftAPI.applyAction(pendingAction);addMessage("assistant",result);$ai("aiProposalHost").innerHTML="";pendingAction=null;}catch(e){addMessage("assistant",e.message);}};
  const no=document.createElement("button");no.className="reject";no.textContent="Not now";
  no.onclick=()=>{$ai("aiProposalHost").innerHTML="";pendingAction=null;};
- box.append(title,detail,yes,no);$ai("aiProposalHost").append(box);
+ box.append(yes,no);$ai("aiProposalHost").append(box);
 }
 async function send(){
  if(busy)return;
