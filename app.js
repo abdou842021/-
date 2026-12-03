@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null };
+const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null, diagram: null };
 const dictionary = {
   "assess":"يُقيِّم","assessment":"تقييم","analyze":"يُحلِّل","analysis":"تحليل","approach":"نهج / مقاربة",
   "archaic":"قديم متقادِم","benevolent":"خَيِّر / مُحسن","commence":"يبدأ / يشرع","concept":"مفهوم",
@@ -156,6 +156,7 @@ function selectStudio(tool){
   $("askButton").addEventListener("click",answerQuestion);$("question").addEventListener("keydown",e=>{if(e.key==="Enter")answerQuestion();});
  }
  if(tool==="map")renderMindMap();
+ if(tool==="diagram")renderDiagram();
  if(tool==="cards")renderFlashcards();
  if(tool==="quiz")renderQuiz();
  if(tool==="guide")renderGuide();
@@ -175,6 +176,28 @@ function answerQuestion(){
 }
 function renderMindMap(){
  studioOutput.innerHTML='<div class="output-kicker">CONCEPT MAP</div><h3>'+escapeHtml(state.title)+'</h3><p class="output-help">A structural map built from the headings and opening ideas in your source.</p>'+state.sections.map(s=>'<div class="mind-branch"><b>'+escapeHtml(s.heading)+'</b>'+s.body.slice(0,2).map(p=>'<p>↳ '+escapeHtml(p.slice(0,220))+'</p>').join("")+'</div>').join("")+'<p class="studio-note">This map reflects the document structure; it does not infer relationships that are not stated in the source.</p>';
+}
+
+async function renderDiagram(){
+ const diagram=state.diagram;
+ if(!diagram){
+  studioOutput.innerHTML='<div class="output-kicker">AI DIAGRAM BUILDER</div><h3>Turn ideas into a clear diagram</h3><p class="output-help">Ask the Gemini companion to create a flowchart or mind map from a specific section. The diagram will be shown here after you approve it.</p>';
+  return;
+ }
+ studioOutput.innerHTML='<div class="output-kicker">SOURCE-GROUNDED DIAGRAM</div><h3>'+escapeHtml(diagram.title)+'</h3><p class="output-help">Based on section '+(diagram.sectionIndex+1)+': '+escapeHtml(state.sections[diagram.sectionIndex]?.heading||"Lecture")+'</p><div class="diagram-actions"><button id="downloadDiagramSvg">Download SVG</button><button id="downloadDiagramSource">Download Mermaid source</button></div><div class="diagram-frame" id="diagramFrame" role="img" aria-label="'+escapeHtml(diagram.title)+' diagram"><p class="output-help">Preparing diagram…</p></div><p class="studio-note">Check the relationships against the lecture. This diagram is an AI-generated study aid, not a substitute for the source.</p>';
+ try{
+  if(!window.mermaid)await loadScript("https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.min.js");
+  if(!window.mermaid)throw new Error("The diagram library did not load.");
+  window.mermaid.initialize({startOnLoad:false,securityLevel:"strict",theme:"neutral",flowchart:{htmlLabels:false,useMaxWidth:true}});
+  const rendered=await window.mermaid.render("lecturecraft-diagram-"+Date.now(),diagram.mermaid);
+  const frame=$("diagramFrame");if(!frame)return;
+  frame.innerHTML=rendered.svg;
+  const svg=frame.querySelector("svg");if(svg){svg.removeAttribute("height");svg.style.maxWidth="100%";svg.style.height="auto";}
+  $("downloadDiagramSvg").addEventListener("click",()=>download(new Blob([rendered.svg],{type:"image/svg+xml;charset=utf-8"}),safeName()+"-diagram.svg"));
+  $("downloadDiagramSource").addEventListener("click",()=>download(new Blob([diagram.mermaid],{type:"text/plain;charset=utf-8"}),safeName()+"-diagram.mmd"));
+ }catch(error){
+  const frame=$("diagramFrame");if(frame)frame.textContent="The diagram could not be rendered. Ask the AI companion to simplify it and try again. "+(error.message||"");
+ }
 }
 let cardIndex=0,cardFlipped=false,cardSet=[],reviewQueue=[],reviewIndex=0,reviewFlipped=false;
 function renderFlashcards(){
@@ -249,7 +272,7 @@ make.addEventListener("click",async()=>{
     const result=await extractText(state.file);
     if(!result.text||!result.text.trim()) throw new Error("No selectable text was found. This PDF may be a scanned image; OCR support is not included yet.");
     state.text=result.text;state.pageCount=result.pages??"—";
-    const parsed=splitSections(result.text);state.title=parsed.title;state.sections=parsed.sections;state.docKey=hashText(result.text);state.studyPack=null;loadLocalStudyData();
+    const parsed=splitSections(result.text);state.title=parsed.title;state.sections=parsed.sections;state.docKey=hashText(result.text);state.studyPack=null;state.diagram=null;loadLocalStudyData();
     render();$("stats").classList.remove("hidden");$("searchbar").classList.remove("hidden");selectStudio("ask");
     ["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=false);
     $("status").textContent="Preview ready";toast("Your lecture is ready. Review the text before exporting.");
@@ -301,7 +324,19 @@ $("reset").addEventListener("click",()=>{
 
 // Public, narrow interface for the AI companion. The model cannot directly execute arbitrary JavaScript.
 window.LectureCraftAPI = {
- getContext(){ return {title:state.title,fileName:state.fileName,sections:state.sections.map(s=>({heading:s.heading,body:s.body.slice(0,8)})),style:$("style").value}; },
+ getContext(query=""){
+  const q=String(query||"").toLowerCase(),terms=q.split(/[^a-z0-9]+/).filter(x=>x.length>2);
+  const broad=/study pack|flashcard|quiz|diagram|mind map|summary|summari[sz]e|key points|revision/.test(q);
+  const ranked=state.sections.flatMap((section,index)=>section.body.map(text=>({index,text,score:terms.reduce((n,t)=>n+(text.toLowerCase().includes(t)?1:0),0)})));
+  let chosen;
+  if(broad||!terms.length)chosen=ranked.filter(x=>x.text.trim()).slice(0,36);
+  else chosen=ranked.filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,12);
+  if(!chosen.length)chosen=ranked.filter(x=>x.text.trim()).slice(0,10);
+  const bySection=state.sections.map(()=>[]);
+  let budget=14500;
+  for(const item of chosen){if(budget<=0)break;const text=item.text.slice(0,Math.min(1500,budget));if(text.trim()){bySection[item.index].push(text);budget-=text.length;}}
+  return {title:state.title,fileName:state.fileName,style:$("style").value,sections:state.sections.map((s,i)=>({heading:s.heading,body:bySection[i]}))};
+ },
  applyAction(action){
   if(!action||typeof action!=="object") throw new Error("No valid action was supplied.");
   if(action.type==="set_design"){
@@ -318,6 +353,15 @@ window.LectureCraftAPI = {
    if(typeof action.heading==="string"&&action.heading.length<=180) state.sections[i].heading=action.heading;
    if(Array.isArray(action.body)&&action.body.length<=80&&action.body.every(x=>typeof x==="string"&&x.length<=3000)) state.sections[i].body=action.body;
    render(); return "The selected section was updated. Review it before exporting.";
+  }
+  if(action.type==="create_diagram"){
+   const i=Number(action.sectionIndex),code=String(action.mermaid||"").trim(),quote=String(action.sourceQuote||"").trim();
+   if(!Number.isInteger(i)||i<0||i>=state.sections.length)throw new Error("The diagram source section does not exist.");
+   if(!quote||quote.length<12||!state.sections[i].body.join("\n").toLowerCase().includes(quote.toLowerCase()))throw new Error("The diagram needs a verifiable quotation from its source section.");
+   if(code.length<20||code.length>9000||/(%%\s*\{|\bclick\b|\bcallback\b|javascript:|<\s*script|<\s*iframe|\bhref\b)/i.test(code))throw new Error("The diagram code did not pass safety checks.");
+   if(action.diagramType==="flowchart"?!/^flowchart\s+(TD|TB|LR|RL|BT)\b/i.test(code):action.diagramType==="mindmap"?!/^mindmap\b/i.test(code):true)throw new Error("Only supported flowcharts and mind maps can be rendered.");
+   state.diagram={title:String(action.title||"Lecture diagram").slice(0,160),diagramType:action.diagramType,sectionIndex:i,sourceQuote:quote,mermaid:code};
+   selectStudio("diagram");return "The diagram is ready. Review its structure and download the SVG or Mermaid source if needed.";
   }
   if(action.type==="create_study_pack"){
    if(!state.sections.length)throw new Error("Prepare a lecture before creating a study pack.");
