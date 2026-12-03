@@ -27,6 +27,7 @@ See [QUALITY_AUDIT.md](QUALITY_AUDIT.md) for the adversarial review, known limit
 - Downloadable Markdown study packs containing the AI summary, key points, flashcards and quiz.
 - Every AI action is presented as a proposal; the user must approve it before it changes the current document.
 - Browser text-to-speech playback.
+- Gemini TTS lecture audio: chapter-by-chapter playback and WAV downloads, plus a combined lecture WAV export. Requires the configured Cloudflare Worker and Gemini TTS model access.
 - Export edited content as TXT or DOCX; use the browser print dialog to save as PDF.
 - Process original files locally in the browser. The AI service receives only the chat and a compact selected excerpt when the user sends a message.
 
@@ -54,7 +55,7 @@ Never put an API key in index.html, app.js, ai-assistant.js, GitHub, or browser 
 - AI answers and study packs are limited to the selected lecture excerpts. Retrieval uses lightweight bilingual lexical ranking, not embedding-based semantic search; ask focused questions and verify the displayed quotations.
 - Mermaid diagrams can be downloaded as SVG or source; embedding them directly inside Word/PDF exports is not implemented yet.
 - Notes and review progress are stored locally in this browser and do not sync between devices.
-- Browser read-aloud uses device speech synthesis; it is not a generated podcast.
+- The Listen tool uses device speech synthesis. The separate Lecture to Audio tool generates WAV files through Gemini TTS; availability, quotas and any applicable billing are controlled by the provider.
 - Slide decks currently export as printable PDF (through the browser print dialog) or standalone HTML; direct PowerPoint (.pptx) and rendered video (.mp4) exports are not implemented yet.
 - A public Worker URL can be called by other people. Configure an allowed origin and Cloudflare rate limiting / abuse protection before sharing it widely; CORS alone is not authentication.
 
