@@ -30,6 +30,13 @@
 @media print{body{background:white}.top,.hero,.panel,.preview-head,.stats,.searchbar,.footer,.toast{display:none!important}.workspace{display:block;margin:0;padding:0}.preview{border:0;box-shadow:none}.paper{border:0;box-shadow:none;margin:0;max-width:none;padding:12mm 15mm;background:white}.section{break-inside:avoid}.doc-title{font-size:25pt}.section h2{font-size:16pt}.section p{font-size:11pt;line-height:1.65}.glossary{break-inside:avoid}}
 
 .ai-assistant{grid-column:1/-1;background:#142b36;color:#edf4ef;border:1px solid #34515a;border-radius:18px;padding:22px;box-shadow:0 16px 45px #19343b18}.ai-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.ai-head h2{font:700 25px "Playfair Display",serif;margin:7px 0}.ai-head p{font-size:11px;line-height:1.65;color:#bdceca;margin:0;max-width:700px}.ai-pill{font-size:9px;border:1px solid #55716f;border-radius:30px;padding:7px 10px;color:#d8c49e;white-space:nowrap}.ai-messages{height:300px;overflow:auto;background:#f8faf7;color:#203b40;border-radius:12px;padding:14px;margin-top:18px;display:flex;flex-direction:column;gap:10px}.ai-msg{max-width:88%;padding:11px 13px;border-radius:11px;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.ai-msg.assistant{background:white;border:1px solid #e7ece7;align-self:flex-start}.ai-msg.user{background:#e8f0eb;align-self:flex-end}.ai-msg small{display:block;font-size:8px;color:#8a9890;margin-bottom:4px}.ai-compose{display:flex;gap:8px;margin-top:10px}.ai-compose textarea{flex:1;min-width:0;min-height:54px;resize:vertical;border:1px solid #45616a;border-radius:10px;padding:12px;background:#203d47;color:white;font:11px/1.5 "DM Sans",sans-serif}.ai-compose textarea::placeholder{color:#b0c0bb}.ai-compose button{border:0;border-radius:10px;padding:0 18px;background:#c5a36d;color:#142b36;font-weight:700;font-size:11px}.ai-proposal{background:#fff8e9;color:#3c4c43;border:1px solid #dfc99f;border-radius:11px;padding:13px;margin-top:10px;font-size:11px;line-height:1.6}.ai-proposal button{margin:8px 7px 0 0;border:0;border-radius:8px;padding:8px 11px;background:#315c60;color:white;font-size:10px}.ai-proposal button.reject{background:#e9eeea;color:#39564e}.ai-foot{font-size:9px;line-height:1.6;color:#b6c6c1;margin-top:10px}.ai-setup{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}.ai-setup input{flex:1;min-width:170px;padding:9px;border:1px solid #45616a;border-radius:8px;background:#203d47;color:white;font-size:10px}.ai-setup button{border:1px solid #55716f;border-radius:8px;padding:8px 10px;background:transparent;color:#dbe7e1;font-size:9px}@media(max-width:850px){.ai-assistant{grid-column:1;padding:16px}.ai-head{flex-direction:column}.ai-compose{flex-direction:column}.ai-compose button{padding:12px}}
+
+.diagram-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.diagram-actions button{border:1px solid #dfe7e1;background:#fff;border-radius:8px;padding:8px 12px;font-size:10px;color:#315b60}
+.diagram-frame{width:100%;overflow:auto;padding:14px;background:#fff;border:1px solid #e8ede8;border-radius:10px;min-height:150px;display:flex;align-items:center;justify-content:center}
+.diagram-frame svg{max-width:100%;height:auto}
+.studio-tile:focus-visible,.diagram-actions button:focus-visible,.ai-compose button:focus-visible{outline:3px solid #c5a36d;outline-offset:2px}
+
 </style>
 </head>
 <body>
@@ -62,6 +69,7 @@
 <div class="studio-grid">
 <button class="studio-tile active" data-tool="ask"><span class="tile-icon">⌕</span><b>Ask the lecture</b><small>Find answers with source excerpts</small></button>
 <button class="studio-tile" data-tool="map"><span class="tile-icon">✣</span><b>Mind map</b><small>See topics and their connections</small></button>
+<button class="studio-tile" data-tool="diagram"><span class="tile-icon">⌘</span><b>AI diagrams</b><small>Build flowcharts from lecture ideas</small></button>
 <button class="studio-tile" data-tool="cards"><span class="tile-icon">▤</span><b>Flashcards</b><small>Recall key terms and meanings</small></button>
 <button class="studio-tile" data-tool="quiz"><span class="tile-icon">✓</span><b>Quick quiz</b><small>Check what you understood</small></button>
 <button class="studio-tile" data-tool="guide"><span class="tile-icon">☷</span><b>Study guide</b><small>Review the lecture structure</small></button>
@@ -79,8 +87,8 @@
  <div class="ai-messages" id="aiMessages" aria-live="polite"><div class="ai-msg assistant"><small>LECTURECRAFT AI</small>Welcome. You can ask about the lecture or discuss how this workspace should work. We can think through an idea together before applying a supported change.</div></div>
  <div id="aiProposalHost"></div>
  <div class="ai-compose"><textarea id="aiInput" rows="2" placeholder="Write your question or describe what you would like to improve…"></textarea><button id="aiSend">Send</button></div>
- <div class="ai-setup"><input id="aiEndpoint" type="url" placeholder="Your AI Worker URL (https://…)"><button id="aiConnect">Connect</button><button id="aiClear" type="button">Clear conversation</button></div>
- <p class="ai-foot">To activate AI, deploy the included Cloudflare Worker and enter its URL here. Keep your Gemini API key in the Worker secret, never in this page. Chat messages and lecture excerpts are sent to that AI service when you use it.</p>
+ <div class="ai-setup"><input id="aiEndpoint" type="url" placeholder="Your Gemini Worker URL (https://…)"><button id="aiConnect">Connect</button><button id="aiClear" type="button">Clear conversation</button></div>
+ <p class="ai-foot">To activate AI, deploy the included Gemini Cloudflare Worker and enter its URL here. Keep your Gemini API key in the Worker secret, never in this page. Chat messages and lecture excerpts are sent to that AI service when you use it.</p>
 </section>
 </main>
 <footer class="footer">LECTURECRAFT · Built for focused reading · Your uploaded file stays in this browser session</footer>
