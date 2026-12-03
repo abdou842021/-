@@ -346,7 +346,8 @@ async function generateLectureAudio(){
  button.disabled=true;results.innerHTML="";
  lectureAudioUrls.forEach(url=>URL.revokeObjectURL(url));lectureAudioUrls=[];
  const voice=$("audioVoice").value,styles={lesson:"Clear educational narration, measured pace, articulate pronunciation.",audiobook:"Calm audiobook narration, natural pauses, steady pace.",engaging:"Engaging teacher-style narration, expressive but clear, natural pace."};
- const allPcm=[];let completed=0;\n const estimatedMinutes=Math.max(1,Math.round(prepared.reduce((n,x)=>n+x.chunks.join(" ").split(/\\s+/).filter(Boolean).length,0)/135));
+ const allPcm=[];let completed=0;
+ const estimatedMinutes=Math.max(1,Math.round(prepared.reduce((n,x)=>n+x.chunks.join(" ").split(/\s+/).filter(Boolean).length,0)/135));
  const health=await fetch(endpoint+"/health").then(r=>r.json().then(data=>({ok:r.ok,data}))).catch(()=>({ok:false,data:{}}));
  if(!health.ok||!health.data.configured){button.disabled=false;progress.textContent="The Gemini Worker is unavailable or its API key is not configured. Check the connection in AI Companion.";return;}
  try{
