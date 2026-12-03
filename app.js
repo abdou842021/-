@@ -125,6 +125,71 @@ function updateStats(){
   $("chars").textContent="Characters "+txt.length.toLocaleString();
   $("pages").textContent="Pages "+(state.pageCount??"—");
 }
+
+const studioOutput=$("studioOutput");
+function lectureChunks(){
+ return state.sections.flatMap((section,index)=>section.body.join(" ").split(/(?<=[.!?])\\s+/).filter(x=>x.trim().length>35).map(sentence=>({heading:section.heading,index,text:sentence.trim()})));
+}
+function selectStudio(tool){
+ document.querySelectorAll(".studio-tile").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
+ if(!state.sections.length){studioOutput.innerHTML='<div class="output-kicker">ADD A SOURCE FIRST</div><h3>Your study tools are waiting</h3><p class="output-help">Upload and prepare a lecture to activate the learning studio.</p>';return;}
+ if(tool==="ask"){
+  studioOutput.innerHTML='<div class="output-kicker">SOURCE Q&amp;A</div><h3>Ask a question about your lecture</h3><p class="output-help">Search the most relevant passages from the uploaded source. The result includes the section where the evidence was found.</p><div class="ask-row"><input id="question" type="text" placeholder="e.g. What are the main causes discussed?"><button class="primary" id="askButton" style="width:auto;margin:0">Find in source</button></div><div id="answer" class="answer-area"></div>';
+  $("askButton").addEventListener("click",answerQuestion);$("question").addEventListener("keydown",e=>{if(e.key==="Enter")answerQuestion();});
+ }
+ if(tool==="map")renderMindMap();
+ if(tool==="cards")renderFlashcards();
+ if(tool==="quiz")renderQuiz();
+ if(tool==="guide")renderGuide();
+ if(tool==="listen")renderListen();
+}
+function answerQuestion(){
+ const input=$("question"),target=$("answer");if(!input||!target)return;
+ const query=input.value.trim().toLowerCase();if(!query){toast("Write a question or a few keywords first.");return;}
+ const terms=query.split(/[^a-z0-9]+/).filter(w=>w.length>2);
+ const ranked=lectureChunks().map(chunk=>({...chunk,score:terms.reduce((n,t)=>n+(chunk.text.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4);
+ if(!ranked.length){target.innerHTML='<p class="output-help">I could not find a close passage for those words in this lecture. Try using the exact terminology from the source.</p>';return;}
+ target.innerHTML='<div class="output-kicker">MATCHED SOURCE PASSAGES</div>'+ranked.map((x,i)=>'<div class="evidence"><small>Evidence '+(i+1)+' · '+escapeHtml(x.heading)+'</small><p>'+escapeHtml(x.text)+'</p></div>').join("")+'<p class="studio-note">These are retrieved excerpts, not an AI-generated conclusion. Compare the passages and draw your answer from the original lecture.</p>';
+}
+function renderMindMap(){
+ studioOutput.innerHTML='<div class="output-kicker">CONCEPT MAP</div><h3>'+escapeHtml(state.title)+'</h3><p class="output-help">A structural map built from the headings and opening ideas in your source.</p>'+state.sections.map(s=>'<div class="mind-branch"><b>'+escapeHtml(s.heading)+'</b>'+s.body.slice(0,2).map(p=>'<p>↳ '+escapeHtml(p.slice(0,220))+'</p>').join("")+'</div>').join("")+'<p class="studio-note">This map reflects the document structure; it does not infer relationships that are not stated in the source.</p>';
+}
+let cardIndex=0,cardFlipped=false,cardSet=[];
+function renderFlashcards(){
+ const terms=findTerms(editedText());
+ cardSet=terms.map(word=>({front:word,back:dictionary[word],source:"Vocabulary"}));
+ lectureChunks().slice(0,12).forEach(c=>{const key=c.text.split(/\\s+/).slice(0,5).join(" ");if(key.length>8&&!cardSet.some(x=>x.front===key))cardSet.push({front:key+"…",back:c.text,source:c.heading});});
+ cardIndex=0;cardFlipped=false;
+ if(!cardSet.length){studioOutput.innerHTML='<h3>No suitable cards found</h3><p class="output-help">This short lecture did not contain enough recognizable terms or sentences.</p>';return;}
+ drawCard();
+}
+function drawCard(){
+ const c=cardSet[cardIndex];
+ studioOutput.innerHTML='<div class="output-kicker">FLASHCARDS · '+(cardIndex+1)+' / '+cardSet.length+'</div><h3>Recall before you reveal</h3><div class="flashcard" id="flashcard"><div class="'+(cardFlipped?"back":"front")+'">'+escapeHtml(cardFlipped?c.back:c.front)+'</div><small>'+escapeHtml(cardFlipped?c.source:"Tap the card to reveal")+'</small></div><div class="tool-controls"><button id="cardPrev">Previous</button><button id="cardFlip">Reveal / hide</button><button id="cardNext">Next</button></div><p class="studio-note">Cards are created from recognized vocabulary and sentences in your uploaded source. Review their context.</p>';
+ $("flashcard").addEventListener("click",()=>{cardFlipped=!cardFlipped;drawCard();});
+ $("cardFlip").addEventListener("click",()=>{cardFlipped=!cardFlipped;drawCard();});
+ $("cardPrev").addEventListener("click",()=>{cardIndex=(cardIndex-1+cardSet.length)%cardSet.length;cardFlipped=false;drawCard();});
+ $("cardNext").addEventListener("click",()=>{cardIndex=(cardIndex+1)%cardSet.length;cardFlipped=false;drawCard();});
+}
+function renderQuiz(){
+ const terms=findTerms(editedText()).slice(0,8);
+ if(!terms.length){studioOutput.innerHTML='<h3>No vocabulary quiz available</h3><p class="output-help">The built-in quiz currently uses the starter academic dictionary. This lecture did not contain matching terms.</p>';return;}
+ const questions=terms.map(word=>{const wrong=Object.keys(dictionary).filter(w=>w!==word).sort(()=>0.5-Math.random()).slice(0,3).map(w=>dictionary[w]);const options=[dictionary[word],...wrong].sort(()=>0.5-Math.random());return {word,options,answer:dictionary[word]};});
+ studioOutput.innerHTML='<div class="output-kicker">QUICK QUIZ</div><h3>Check your vocabulary</h3><p class="output-help">Choose the closest Arabic meaning for each word.</p>'+questions.map((q,i)=>'<div class="quiz-question" data-q="'+i+'"><b>'+(i+1)+'. '+escapeHtml(q.word)+'</b>'+q.options.map(o=>'<label class="quiz-option"><input type="radio" name="q'+i+'" value="'+escapeHtml(o)+'"> '+escapeHtml(o)+'</label>').join("")+'<div class="quiz-feedback" id="feedback'+i+'"></div></div>').join("")+'<div class="tool-controls"><button id="gradeQuiz">Check answers</button></div><p class="studio-note">This vocabulary check uses the built-in dictionary, not an AI interpretation of the full lecture.</p>';
+ $("gradeQuiz").addEventListener("click",()=>{let score=0;questions.forEach((q,i)=>{const chosen=studioOutput.querySelector('input[name="q'+i+'"]:checked');const ok=chosen&&chosen.value===q.answer;if(ok)score++;$("feedback"+i).textContent=ok?"Correct.":"Suggested meaning: "+q.answer;});toast("Score: "+score+" / "+questions.length);});
+}
+function renderGuide(){
+ studioOutput.innerHTML='<div class="output-kicker">STUDY GUIDE</div><h3>'+escapeHtml(state.title)+'</h3><p class="output-help">A structured revision outline based on the lecture’s own sections and opening statements.</p>'+state.sections.map((s,i)=>'<div class="guide-item"><b>'+(i+1)+'. '+escapeHtml(s.heading)+'</b><p>'+escapeHtml(s.body.slice(0,2).join(" ").slice(0,520)||"No paragraph text was extracted for this section.")+'</p></div>').join("")+'<div class="guide-item"><b>Review vocabulary</b><p>'+findTerms(editedText()).map(escapeHtml).join(" · ")+'</p></div><p class="studio-note">This is an outline of extracted source text, not a generated summary. Verify against the original lecture.</p>';
+}
+function renderListen(){
+ const text=state.sections.map(s=>s.heading+". "+s.body.join(" ")).join(". ");
+ studioOutput.innerHTML='<div class="output-kicker">READ ALOUD</div><h3>Listen to your lecture</h3><p class="output-help">Use your device’s built-in speech synthesis. Voice availability and pronunciation depend on the browser and installed voices.</p><div class="tool-controls"><button id="speakLecture">▶ Play lecture</button><button id="pauseLecture">Pause / resume</button><button id="stopLecture">Stop</button></div><p class="studio-note">Audio is generated by your browser and is not an AI podcast. For long lectures, playback may be split by the browser.</p>';
+ $("speakLecture").addEventListener("click",()=>{if(!("speechSynthesis" in window)){toast("Speech synthesis is not available in this browser.");return;}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text.slice(0,12000));utterance.rate=.92;speechSynthesis.speak(utterance);});
+ $("pauseLecture").addEventListener("click",()=>{if(speechSynthesis.speaking){speechSynthesis.paused?speechSynthesis.resume():speechSynthesis.pause();}});
+ $("stopLecture").addEventListener("click",()=>speechSynthesis.cancel());
+}
+document.querySelectorAll(".studio-tile").forEach(button=>button.addEventListener("click",()=>selectStudio(button.dataset.tool)));
+
 make.addEventListener("click",async()=>{
   if(!state.file)return;
   make.disabled=true;$("status").textContent="Preparing document…";
@@ -133,7 +198,7 @@ make.addEventListener("click",async()=>{
     if(!result.text||!result.text.trim()) throw new Error("No selectable text was found. This PDF may be a scanned image; OCR support is not included yet.");
     state.text=result.text;state.pageCount=result.pages??"—";
     const parsed=splitSections(result.text);state.title=parsed.title;state.sections=parsed.sections;
-    render();$("stats").classList.remove("hidden");$("searchbar").classList.remove("hidden");
+    render();$("stats").classList.remove("hidden");$("searchbar").classList.remove("hidden");selectStudio("ask");
     ["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=false);
     $("status").textContent="Preview ready";toast("Your lecture is ready. Review the text before exporting.");
   }catch(err){$("status").textContent="Could not read file";toast(err.message||"Could not read this document.");}
