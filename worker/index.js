@@ -202,7 +202,7 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
-      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY), audioTts: Boolean(env.GEMINI_API_KEY), audioModel: env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts", audioReady: Boolean(env.EDGE_TTS_URL || env.GEMINI_API_KEY), audioProviders: { edge: Boolean(env.EDGE_TTS_URL), gemini: Boolean(env.GEMINI_API_KEY), device: true } }, { headers });
+      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY), audioTts: Boolean(env.GEMINI_API_KEY), audioModel: env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts", audioReady: Boolean((env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET) || env.GEMINI_API_KEY), audioProviders: { edge: Boolean(env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET), gemini: Boolean(env.GEMINI_API_KEY), device: true } }, { headers });
     }
 
     if (url.pathname === "/audio" && request.method === "POST") {
