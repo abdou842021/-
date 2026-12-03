@@ -13,6 +13,31 @@ function corsHeaders(origin, env) {
   };
 }
 
+
+async function readLimitedBody(request, limit) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      throw new Error("Request is too large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function sourceContains(context, sectionIndex, quote) {
   if (!context || !Array.isArray(context.sections) || !Number.isInteger(sectionIndex)) return false;
   const section = context.sections[sectionIndex];
@@ -173,7 +198,7 @@ export default {
     }
 
     try {
-      const rawBody = await request.text();
+      const rawBody = await readLimitedBody(request, MAX_BODY_BYTES);
       if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
         return Response.json({ error: "Request is too large" }, { status: 413, headers });
       }
@@ -259,10 +284,13 @@ export default {
         { headers: { ...headers, "Content-Type": "application/json" } }
       );
     } catch (error) {
+      const tooLarge = error?.message === "Request is too large";
       const message = error?.name === "TimeoutError"
         ? "The AI service took too long. Please retry."
-        : "The request could not be processed. Please check the input and try again.";
-      return Response.json({ error: message }, { status: 500, headers });
+        : tooLarge
+          ? "Request is too large"
+          : "The request could not be processed. Please check the input and try again.";
+      return Response.json({ error: message }, { status: tooLarge ? 413 : 500, headers });
     }
   }
 };
