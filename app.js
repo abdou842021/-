@@ -31,6 +31,9 @@ function choose(file) {
   if (!["pdf","docx","txt"].includes(ext)) { toast("Please choose a PDF, DOCX or TXT file."); return; }
   if (file.size > 40*1024*1024) { toast("This file is larger than the 40 MB limit."); return; }
   state.file=file; state.fileName=file.name;
+  state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;
+  ["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=true);
+  $("stats").classList.add("hidden");$("searchbar").classList.add("hidden");
   $("filename").textContent=file.name+" · "+(file.size/1024/1024).toFixed(2)+" MB";
   make.disabled=false; $("status").textContent="File selected";
 }
@@ -42,15 +45,18 @@ drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("over"
 fileInput.addEventListener("change",()=>choose(fileInput.files[0]));
 async function extractText(file) {
   const ext=file.name.split(".").pop().toLowerCase();
-  if(ext==="txt") return {text:await file.text(),pages:1};
+  const maxChars=2500000;
+  if(ext==="txt"){const text=await file.text();if(text.length>maxChars)throw new Error("This text file is too large to prepare in one pass. Split it into smaller parts.");return {text,pages:1};}
   if(ext==="docx") {
     if(!window.mammoth) await loadScript("https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.js");
     const result=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+    if(result.value.length>maxChars)throw new Error("This Word document is too large to prepare in one pass. Split it into smaller parts.");
     return {text:result.value,pages:null};
   }
   const pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs";
   const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+  if(pdf.numPages>300)throw new Error("This PDF has more than 300 pages. Split it into smaller files for a reliable import.");
   const pages=[];
   for(let i=1;i<=pdf.numPages;i++){
     $("status").textContent="Reading PDF page "+i+" of "+pdf.numPages+"…";
@@ -64,6 +70,7 @@ async function extractText(file) {
     }
     if(line.trim())lines.push(line.trim());
     pages.push(lines.join("\n"));
+    if(pages.reduce((n,p)=>n+p.length,0)>maxChars)throw new Error("This PDF contains too much extracted text for one pass. Split it into smaller files.");
   }
   return {text:pages.join("\n\n"),pages:pdf.numPages};
 }
@@ -303,7 +310,7 @@ $("downloadDocx").addEventListener("click",async()=>{
   }catch(err){toast(err.message||"Word export failed.");}
 });
 $("reset").addEventListener("click",()=>{
-  state.file=null;state.text="";state.sections=[];state.title="";state.pageCount=0;fileInput.value="";$("filename").textContent="";
+  state.file=null;state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;fileInput.value="";$("filename").textContent="";
   make.disabled=true;["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=true);
   $("stats").classList.add("hidden");$("searchbar").classList.add("hidden");$("status").textContent="Waiting for a file";
   paper.innerHTML='<div class="paper-top"><span>LectureCraft · Study edition</span><span>Preview</span></div><div class="placeholder"><div class="book">✧</div><h3>Your lecture, refined.</h3><p>Upload a PDF, Word document or text file. Its structured, editable study preview will appear here.</p></div>';
