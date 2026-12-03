@@ -171,8 +171,11 @@ export default {
 
     try {
       const rawBody = await request.text();
-      if (rawBody.length > MAX_BODY_BYTES) {
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
         return Response.json({ error: "Request is too large" }, { status: 413, headers });
+      }
+      if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return Response.json({ error: "Content-Type must be application/json" }, { status: 415, headers });
       }
       const body = JSON.parse(rawBody);
       if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 16) {
