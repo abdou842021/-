@@ -170,7 +170,11 @@ export default {
     }
 
     try {
-      const body = await request.json();
+      const rawBody = await request.text();
+      if (rawBody.length > MAX_BODY_BYTES) {
+        return Response.json({ error: "Request is too large" }, { status: 413, headers });
+      }
+      const body = JSON.parse(rawBody);
       if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 16) {
         return Response.json({ error: "Send between 1 and 16 messages" }, { status: 400, headers });
       }
