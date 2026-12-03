@@ -23,5 +23,6 @@ When AI chat is used, the current conversation and a compact excerpt of the load
 ## Supported approved actions
 - Change the document page design and vocabulary display options.
 - Rewrite one selected lecture section, after the user approves the proposal.
+- Create a source-grounded study pack containing a summary, key points, flashcards and a quiz, after approval.
 
 The chat can discuss future website features, but it cannot commit website source-code changes or deploy the site. Those require a separate development workflow.
