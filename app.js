@@ -246,3 +246,27 @@ $("reset").addEventListener("click",()=>{
  if("speechSynthesis" in window) speechSynthesis.cancel();
  selectStudio("ask");
 });
+
+// Public, narrow interface for the AI companion. The model cannot directly execute arbitrary JavaScript.
+window.LectureCraftAPI = {
+ getContext(){ return {title:state.title,fileName:state.fileName,sections:state.sections.map(s=>({heading:s.heading,body:s.body.slice(0,8)})),style:$("style").value}; },
+ applyAction(action){
+  if(!action||typeof action!=="object") throw new Error("No valid action was supplied.");
+  if(action.type==="set_design"){
+   if(["manuscript","modern","study"].includes(action.style)) $("style").value=action.style;
+   if(action.highlight!==undefined) $("highlight").checked=!!action.highlight;
+   if(action.glossary!==undefined) $("arabicGlossary").checked=!!action.glossary;
+   if(action.inlineArabic!==undefined) $("inlineArabic").checked=!!action.inlineArabic;
+   if(state.sections.length) render();
+   return "The document design settings were updated.";
+  }
+  if(action.type==="rewrite_section"){
+   const i=Number(action.sectionIndex);
+   if(!Number.isInteger(i)||i<0||i>=state.sections.length) throw new Error("The requested section does not exist.");
+   if(typeof action.heading==="string"&&action.heading.length<=180) state.sections[i].heading=action.heading;
+   if(Array.isArray(action.body)&&action.body.length<=80&&action.body.every(x=>typeof x==="string"&&x.length<=3000)) state.sections[i].body=action.body;
+   render(); return "The selected section was updated. Review it before exporting.";
+  }
+  throw new Error("This action is not supported yet.");
+ }
+};
