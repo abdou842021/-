@@ -1,23 +1,37 @@
 # LectureCraft
 
-LectureCraft is a browser-based lecture formatting studio. It turns uploaded lecture files into clean, structured reading pages.
+LectureCraft is a lightweight, browser-first lecture formatting workspace.
 
-## Current preview
-- Responsive interface for desktop and mobile.
-- Local upload support for PDF, DOCX and TXT.
-- Browser-side text extraction using PDF.js and Mammoth.
-- Structured document preview with a manuscript-inspired visual style.
-- Files are not uploaded to a server in this preview.
+## Current features
+- Import one PDF, DOCX or TXT lecture (40 MB maximum).
+- Extract selectable PDF text with Mozilla PDF.js.
+- Extract DOCX text with Mammoth.js.
+- Detect likely headings and arrange the lecture into editable sections.
+- Keep the original English text and allow edits in the preview.
+- Highlight selected academic vocabulary and show a small Arabic starter glossary.
+- Export edited text as TXT or DOCX; use the browser print dialog to save as PDF.
+- Process files locally in the browser. No upload endpoint or account is used by this static version.
 
-## Planned next stage
-- AI-assisted preservation and restructuring of the complete lecture.
-- Concise Arabic explanations beneath difficult English terms.
-- Arabic meanings in parentheses after key concepts only.
-- Export to polished PDF and Word documents.
-- Secure server-side AI integration. API keys must never be placed in browser code.
+## Important limitations
+- Scanned/image-only PDFs are not OCR-processed yet.
+- Heading detection is heuristic; review the section breaks and edit them before export.
+- The Arabic glossary is a small dictionary, not contextual AI translation. Confirm each meaning against the lecture.
+- This repository currently contains a static browser application. AI explanations require a separately configured secure backend. Never put an API key in `app.js` or any browser-delivered file.
 
 ## Run locally
-Open index.html in a modern browser. PDF and DOCX reading require an internet connection for the document-reader libraries.
+Serve this folder with any static web server, then open `index.html`. A local server is recommended for module loading and PDF.js workers.
 
-## Deployment
-This is a static site and can be published with GitHub Pages.
+## Hosting
+The app can be hosted as a static site (for example, GitHub Pages) once Pages is enabled for the repository. No paid server is required for the current local-processing features.
+
+## Main files
+- `index.html`: interface and styles.
+- `app.js`: import, extraction, structuring, glossary and export logic.
+
+## Dependencies (loaded from pinned CDN versions)
+- PDF.js 6.5.438 — PDF text extraction.
+- Mammoth.js 1.9.0 — DOCX text extraction.
+- docx.js 9.5.1 — DOCX generation.
+
+## Privacy
+The selected file is read with the browser File API and processed locally. The app does not send its contents to a LectureCraft server. Third-party library files are fetched from CDNs when needed.
