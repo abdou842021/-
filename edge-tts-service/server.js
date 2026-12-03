@@ -68,7 +68,15 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (req.method === "OPTIONS") {
-    send(res, 204, {}, origin);
+    const headers = {};
+    if (origin && (!ALLOWED_ORIGIN || origin === ALLOWED_ORIGIN)) {
+      headers["Access-Control-Allow-Origin"] = origin;
+      headers["Vary"] = "Origin";
+      headers["Access-Control-Allow-Headers"] = "Content-Type, x-lecturecraft-token";
+      headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+    }
+    res.writeHead(204, headers);
+    res.end();
     return;
   }
   const path = new URL(req.url || "/", "http://localhost").pathname;
@@ -103,10 +111,16 @@ const server = createServer(async (req, res) => {
       return;
     }
     const tts = new EdgeTTS(text, voice, { rate, volume: "+0%", pitch: "+0Hz" });
-    const result = await Promise.race([
-      tts.synthesize(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Speech synthesis timed out.")), 110_000))
-    ]);
+    let timeoutId;
+    let result;
+    try {
+      result = await Promise.race([
+        tts.synthesize(),
+        new Promise((_, reject) => { timeoutId = setTimeout(() => reject(new Error("Speech synthesis timed out.")), 110_000); })
+      ]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
     const audio = Buffer.from(await result.audio.arrayBuffer());
     if (!audio.length || audio.length > 8 * 1024 * 1024) {
       send(res, 502, { error: "The speech provider returned an empty or oversized audio segment." }, origin);
