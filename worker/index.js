@@ -231,7 +231,7 @@ export default {
         // Primary provider: self-hosted Edge TTS relay. The shared token is only sent server-to-server.
         if (env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET) {
           try {
-            const edgeUrl = env.EDGE_TTS_URL.trim().replace(/\\/+$/, "") + "/synthesize";
+            const edgeUrl = env.EDGE_TTS_URL.trim().replace(/\/+$/, "") + "/synthesize";
             const edgeResponse = await fetch(edgeUrl, {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-lecturecraft-token": env.EDGE_TTS_SHARED_SECRET },
