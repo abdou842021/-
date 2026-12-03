@@ -9,8 +9,12 @@ This Cloudflare Worker provides the private server-side connection between Lectu
 3. In **Settings → Variables and Secrets**, add a secret named `GEMINI_API_KEY`.
 4. Optionally add a plain-text variable named `GEMINI_MODEL` (default: `gemini-3.8-flash`).
 5. Optionally add `GEMINI_TTS_MODEL` (default: `gemini-3.8-flash-tts`) if your project has access to another supported Gemini TTS model.
+6. For the primary Edge TTS provider, deploy the optional Render service from `edge-tts-service` (the repository includes a Render Blueprint). Add `EDGE_TTS_URL` as its public HTTPS base URL and `EDGE_TTS_SHARED_SECRET` as the same secret configured on Render. Keep the secret in Cloudflare Worker secrets, never in the browser.
+7. Gemini is the secondary provider; if Edge TTS is sleeping or unavailable, the Worker falls back to Gemini when its key is configured. If both are unavailable, the Listen tool uses the device voice for playback only.
 6. Optionally add `ALLOWED_ORIGIN` with the exact origin of your published site, for example `https://YOUR-USERNAME.github.io`. Do not include a page path or trailing slash.
 7. Deploy, then copy the Worker HTTPS URL into LectureCraft and press **Connect**. The app checks the Worker's `/health` endpoint before marking it connected.
+
+After deploying the Edge TTS service, copy its HTTPS URL into the Worker variable `EDGE_TTS_URL` and copy its `LECTURECRAFT_SHARED_SECRET` value into the Worker secret `EDGE_TTS_SHARED_SECRET`. Deploy the Worker again.
 
 With Wrangler, from the repository root:
 
@@ -46,6 +50,7 @@ Gemini text and TTS API usage may be subject to quotas, account eligibility, dat
 
 - **Connection failed:** check the exact Worker URL and confirm that `GET /health` returns `configured: true`.
 - **Missing key:** add `GEMINI_API_KEY` as a Cloudflare secret, then redeploy.
-- **429 / quota response:** wait and retry later; check Gemini project quotas.
+- **429 / quota response:** Edge TTS may be unavailable and Gemini may have reached its quota; wait and retry, or use device playback.
+- **Edge TTS unavailable:** check the Render service health endpoint, its `LECTURECRAFT_SHARED_SECRET`, and the matching `EDGE_TTS_URL` / `EDGE_TTS_SHARED_SECRET` Worker settings. Free Render services may sleep and need a cold start.
 - **Large request:** ask a narrower question or use a smaller lecture section.
 - **Diagram not rendered:** ask the AI to simplify the diagram; Mermaid rendering is restricted to supported flowcharts and mind maps.
