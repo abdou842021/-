@@ -11,8 +11,8 @@ This Cloudflare Worker provides the private server-side connection between Lectu
 5. Optionally add `GEMINI_TTS_MODEL` (default: `gemini-3.8-flash-tts`) if your project has access to another supported Gemini TTS model.
 6. For the primary Edge TTS provider, deploy the optional Render service from `edge-tts-service` (the repository includes a Render Blueprint). Add `EDGE_TTS_URL` as its public HTTPS base URL and `EDGE_TTS_SHARED_SECRET` as the same secret configured on Render. Keep the secret in Cloudflare Worker secrets, never in the browser.
 7. Gemini is the secondary provider; if Edge TTS is sleeping or unavailable, the Worker falls back to Gemini when its key is configured. If both are unavailable, the Listen tool uses the device voice for playback only.
-6. Add `EDGE_TTS_URL` as a plain-text Worker variable (the Render relay's public HTTPS URL, without a trailing slash) and `EDGE_TTS_SHARED_SECRET` as a Worker secret matching Render's generated `LECTURECRAFT_SHARED_SECRET`. Optionally add `ALLOWED_ORIGIN` with the exact origin of your published site, for example `https://YOUR-USERNAME.github.io`. Do not include a page path or trailing slash.
-7. Deploy, then copy the Worker HTTPS URL into LectureCraft and press **Connect**. The app checks the Worker's `/health` endpoint before marking it connected.
+5. Add `EDGE_TTS_URL` as a plain-text Worker variable (the Render relay's public HTTPS URL, without a trailing slash) and `EDGE_TTS_SHARED_SECRET` as a Worker secret matching Render's `LECTURECRAFT_SHARED_SECRET`.
+6. Deploy, then copy the Worker HTTPS URL into LectureCraft and press **Connect**. The app checks the Worker's `/health` endpoint before marking it connected.
 
 After deploying the Edge TTS service, copy its HTTPS URL into the Worker variable `EDGE_TTS_URL` and copy its `LECTURECRAFT_SHARED_SECRET` value into the Worker secret `EDGE_TTS_SHARED_SECRET`. Deploy the Worker again.
 
