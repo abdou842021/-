@@ -10,7 +10,7 @@ This Cloudflare Worker provides the private server-side connection between Lectu
 4. Optionally add a plain-text variable named `GEMINI_MODEL` (default: `gemini-3.8-flash`).
 5. Optionally add `GEMINI_TTS_MODEL` (default: `gemini-3.8-flash-tts`) if your project has access to another supported Gemini TTS model.
 6. Optionally add `ALLOWED_ORIGIN` with the exact origin of your published site, for example `https://YOUR-USERNAME.github.io`. Do not include a page path or trailing slash.
-6. Deploy, then copy the Worker HTTPS URL into LectureCraft and press **Connect**. The app checks the Worker's `/health` endpoint before marking it connected.
+7. Deploy, then copy the Worker HTTPS URL into LectureCraft and press **Connect**. The app checks the Worker's `/health` endpoint before marking it connected.
 
 With Wrangler, from the repository root:
 
@@ -40,7 +40,7 @@ The Worker does not commit source-code changes or deploy the website.
 
 When the AI companion is used, the recent chat and selected lecture excerpts are sent to this Worker and then to Google Gemini. The original file is processed in the browser and is not uploaded as a file by this app. The Worker has no database and does not intentionally retain chat history.
 
-Gemini text and TTS API usage may be subject to quotas, account eligibility, data-use terms, and billing. The TTS free tier is subject to availability and limits; never promise unlimited free generation. Check current terms and pricing for your Google AI Studio project. A public Worker URL can be called by other people; configure `ALLOWED_ORIGIN` for browser-origin control and add Cloudflare rate limiting / abuse protection before sharing the site widely. CORS is not authentication and does not prevent direct non-browser requests.
+Gemini text and TTS API usage may be subject to quotas, account eligibility, data-use terms, and billing. Google states that free-tier content may be used to improve its products, while paid-tier content is not; avoid sending confidential or personal material through a free-tier key. TTS free access is subject to availability and limits, not unlimited generation. Check current terms and pricing for your Google AI Studio project. A public Worker URL can be called by other people; configure `ALLOWED_ORIGIN` for browser-origin control and add Cloudflare rate limiting / abuse protection before sharing the site widely. CORS is not authentication and does not prevent direct non-browser requests.
 
 ## Troubleshooting
 
