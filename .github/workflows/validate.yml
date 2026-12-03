@@ -12,16 +12,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check required files
+      - name: Check required files and features
         run: |
           test -s index.html
           test -s app.js
           test -s ai-assistant.js
           test -s worker/index.js
+          test -s worker/README.md
           grep -q 'type="module" src="./app.js"' index.html
           grep -q 'data-tool="pack"' index.html
+          grep -q 'data-tool="diagram"' index.html
+          grep -q 'GEMINI_API_KEY' worker/index.js
       - name: Check JavaScript syntax
         run: |
           node --check app.js
           node --check ai-assistant.js
-          node --check worker/index.js
+          node --input-type=module --check < worker/index.js
