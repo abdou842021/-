@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check required files and features
+      - name: Check required files and product safeguards
         run: |
           test -s index.html
           test -s app.js
@@ -22,7 +22,12 @@ jobs:
           grep -q 'type="module" src="./app.js"' index.html
           grep -q 'data-tool="pack"' index.html
           grep -q 'data-tool="diagram"' index.html
-          grep -q 'GEMINI_API_KEY' worker/index.js
+          grep -q 'verifiedEndpoint' ai-assistant.js
+          grep -q 'importId' app.js
+          grep -q 'Verified lecture sources' ai-assistant.js
+          grep -q 'sources:' worker/index.js
+          grep -q 'readLimitedBody' worker/index.js
+          grep -q 'min-height:44px' index.html
       - name: Check JavaScript syntax
         run: |
           node --check app.js
