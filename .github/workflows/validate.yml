@@ -28,6 +28,11 @@ jobs:
           grep -q 'sources:' worker/index.js
           grep -q 'readLimitedBody' worker/index.js
           grep -q 'min-height:44px' index.html
+          grep -q 'id="aiLanguage"' index.html
+          grep -q 'data-tool="slides"' index.html
+          grep -q 'function renderSlides()' app.js
+          grep -q 'create_slides' worker/index.js
+          grep -q 'responseStyle' worker/index.js
       - name: Check JavaScript syntax
         run: |
           node --check app.js
