@@ -286,7 +286,7 @@ function renderGuide(){
 }
 
 let lectureAudioUrls=[];
-function splitAudioText(value,limit=3000){
+function splitAudioText(value,limit=1400){
  const text=String(value||"").replace(/\s+/g," ").trim(),parts=[];let start=0;
  while(start<text.length){
   let end=Math.min(start+limit,text.length);
@@ -317,17 +317,17 @@ function extractWavPcm(bytes){
 function makeLectureWav(pcmParts){
  const total=pcmParts.reduce((n,p)=>n+p.length,0);
  if(!total||total>0xffffffff-44)throw new Error("The generated audio is empty or too large to export as one WAV file.");
- const out=new Uint8Array(44+total),v=new DataView(out.buffer);
- const write=(at,s)=>{for(let i=0;i<s.length;i++)out[at+i]=s.charCodeAt(i);};
+ const header=new Uint8Array(44),v=new DataView(header.buffer);
+ const write=(at,s)=>{for(let i=0;i<s.length;i++)header[at+i]=s.charCodeAt(i);};
  write(0,"RIFF");v.setUint32(4,36+total,true);write(8,"WAVE");write(12,"fmt ");v.setUint32(16,16,true);
  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
- write(36,"data");v.setUint32(40,total,true);let at=44;for(const part of pcmParts){out.set(part,at);at+=part.length;}
- return new Blob([out],{type:"audio/wav"});
+ write(36,"data");v.setUint32(40,total,true);
+ return new Blob([header,...pcmParts],{type:"audio/wav"});
 }
 function renderLectureAudio(){
  lectureAudioUrls.forEach(url=>URL.revokeObjectURL(url));lectureAudioUrls=[];
  const options=state.sections.map((s,i)=>'<option value="'+i+'">'+(i+1)+'. '+escapeHtml(s.heading.slice(0,100))+'</option>').join("");
- studioOutput.innerHTML='<div class="output-kicker">LECTURE AUDIO STUDIO</div><h3>Turn this lecture into an audio lesson</h3><p class="output-help">Generate natural narration from your extracted lecture text. Each section becomes a chapter, and the app can combine the chapters into one downloadable WAV file.</p><div class="audio-settings"><label>Content<select id="audioScope"><option value="all">Entire lecture · all chapters</option>'+options+'</select></label><label>Narrator voice<select id="audioVoice"><option value="Charon">Charon · informative</option><option value="Kore">Kore · firm</option><option value="Aoede">Aoede · breezy</option><option value="Iapetus">Iapetus · clear</option><option value="Sulafat">Sulafat · warm</option><option value="Zephyr">Zephyr · bright</option><option value="Leda">Leda · youthful</option><option value="Orus">Orus · firm</option><option value="Callirrhoe">Callirrhoe · easy-going</option></select></label><label>Narration style<select id="audioStyle"><option value="lesson">Clear educational narration</option><option value="audiobook">Calm audiobook narration</option><option value="engaging">Engaging, lively teaching</option></select></label></div><div class="audio-warning">Audio generation requires the Gemini Worker connection configured in the AI Companion below. The selected lecture text is sent to that Worker and Google Gemini. Provider quotas apply; free access is limited and may change. Google may use text submitted through its free tier to improve products, so avoid confidential or personal material.</div><div class="tool-controls"><button id="generateLectureAudio">Generate lecture audio</button><button id="stopLectureAudio">Stop browser reading</button></div><p class="audio-progress" id="audioProgress" aria-live="polite">Ready. Choose a chapter or the entire lecture.</p><div id="lectureAudioResults"></div><p class="studio-note">The generated files are WAV audio (24 kHz, mono). The original lecture remains in this browser; only the text needed for speech generation is sent to the configured service.</p>';
+ studioOutput.innerHTML='<div class="output-kicker">LECTURE AUDIO STUDIO</div><h3>Turn this lecture into an audio lesson</h3><p class="output-help">Generate natural narration from your extracted lecture text. Each section becomes a chapter, and the app can combine the chapters into one downloadable WAV file.</p><div class="audio-settings"><label>Content<select id="audioScope"><option value="all">Entire lecture · all chapters</option>'+options+'</select></label><label>Narrator voice<select id="audioVoice"><option value="Charon">Charon · informative</option><option value="Kore">Kore · firm</option><option value="Aoede">Aoede · breezy</option><option value="Iapetus">Iapetus · clear</option><option value="Sulafat">Sulafat · warm</option><option value="Zephyr">Zephyr · bright</option><option value="Leda">Leda · youthful</option><option value="Orus">Orus · firm</option><option value="Callirrhoe">Callirrhoe · easy-going</option></select></label><label>Narration style<select id="audioStyle"><option value="lesson">Clear educational narration</option><option value="audiobook">Calm audiobook narration</option><option value="engaging">Engaging, lively teaching</option></select></label></div><div class="audio-warning">Audio generation requires the Gemini Worker connection configured in the AI Companion below. The selected lecture text is sent to that Worker and Google Gemini in short sequential segments. Up to about 30 minutes or more can be assembled from many requests; actual duration depends on the lecture length and speaking pace. Provider quotas apply; free access is limited and may change. Google may use text submitted through its free tier to improve products, so avoid confidential or personal material.</div><div class="tool-controls"><button id="generateLectureAudio">Generate lecture audio</button><button id="stopLectureAudio">Stop browser reading</button></div><p class="audio-progress" id="audioProgress" aria-live="polite">Ready. Choose a chapter or the entire lecture.</p><div id="lectureAudioResults"></div><p class="studio-note">The generated files are WAV audio (24 kHz, mono). The original lecture remains in this browser; only the text needed for speech generation is sent to the configured service.</p>';
  $("generateLectureAudio").addEventListener("click",generateLectureAudio);
  $("stopLectureAudio").addEventListener("click",()=>{if("speechSynthesis" in window)speechSynthesis.cancel();});
 }
@@ -342,11 +342,11 @@ async function generateLectureAudio(){
  const prepared=valid.map(({section,index})=>({title:section.heading,index,chunks:splitAudioText(section.heading+". "+section.body.join(" "))})).filter(x=>x.chunks.length);
  const totalChars=prepared.reduce((n,x)=>n+x.chunks.join(" ").length,0),totalChunks=prepared.reduce((n,x)=>n+x.chunks.length,0);
  if(!prepared.length){progress.textContent="There is no readable text in the selected section.";return;}
- if(totalChars>24000||totalChunks>12){progress.textContent="This selection is too long for one generation session. Choose individual chapters, or split the lecture into smaller files (maximum 24,000 characters / 12 speech segments per run).";return;}
+ if(totalChars>60000||totalChunks>48){progress.textContent="This selection exceeds the current long-lecture limit (60,000 characters / 48 short segments). Split the lecture into two parts and generate each part separately.";return;}
  button.disabled=true;results.innerHTML="";
  lectureAudioUrls.forEach(url=>URL.revokeObjectURL(url));lectureAudioUrls=[];
  const voice=$("audioVoice").value,styles={lesson:"Clear educational narration, measured pace, articulate pronunciation.",audiobook:"Calm audiobook narration, natural pauses, steady pace.",engaging:"Engaging teacher-style narration, expressive but clear, natural pace."};
- const allPcm=[];let completed=0;
+ const allPcm=[];let completed=0;\n const estimatedMinutes=Math.max(1,Math.round(prepared.reduce((n,x)=>n+x.chunks.join(" ").split(/\\s+/).filter(Boolean).length,0)/135));
  const health=await fetch(endpoint+"/health").then(r=>r.json().then(data=>({ok:r.ok,data}))).catch(()=>({ok:false,data:{}}));
  if(!health.ok||!health.data.configured){button.disabled=false;progress.textContent="The Gemini Worker is unavailable or its API key is not configured. Check the connection in AI Companion.";return;}
  try{
@@ -354,10 +354,20 @@ async function generateLectureAudio(){
    const chapterPcm=[];
    for(const chunk of chapter.chunks){
     completed++;progress.textContent="Generating audio · "+completed+" of "+totalChunks+" segments · "+chapter.title;
-    const response=await fetch(endpoint+"/audio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:chunk,voice,style:styles[$("audioStyle").value]}),signal:AbortSignal.timeout(120000)});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||("Audio service returned "+response.status));
-    if(typeof data.audioBase64!=="string"||data.mimeType!=="audio/wav")throw new Error("The audio service returned an unexpected file.");
+    let data=null,lastError=null;
+    for(let attempt=1;attempt<=3;attempt++){
+     try{
+      const response=await fetch(endpoint+"/audio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:chunk,voice,style:styles[$("audioStyle").value]}),signal:AbortSignal.timeout(120000)});
+      data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||("Audio service returned "+response.status));
+      if(typeof data.audioBase64!=="string"||data.mimeType!=="audio/wav")throw new Error("The audio service returned an unexpected file.");
+      lastError=null;break;
+     }catch(error){
+      lastError=error;
+      if(attempt<3){progress.textContent="Retrying segment "+completed+" of "+totalChunks+" · attempt "+(attempt+1)+" of 3";await new Promise(resolve=>setTimeout(resolve,1000*attempt));}
+     }
+    }
+    if(lastError)throw new Error("Segment "+completed+" could not be generated after 3 attempts: "+(lastError.message||"unknown error"));
     const pcm=extractWavPcm(base64Bytes(data.audioBase64));chapterPcm.push(pcm);allPcm.push(pcm);
    }
    const chapterBlob=makeLectureWav(chapterPcm),url=URL.createObjectURL(chapterBlob);lectureAudioUrls.push(url);
@@ -373,7 +383,7 @@ async function generateLectureAudio(){
   const player=document.createElement("audio");player.controls=true;player.preload="metadata";player.src=fullUrl;
   const link=document.createElement("a");link.href=fullUrl;link.download=safeName()+"-complete-lecture.wav";link.textContent="Download complete lecture (WAV)";
   full.append(title,player,link);results.prepend(full);
-  progress.textContent="Audio generated successfully · "+prepared.length+" chapter(s) · "+totalChunks+" speech segments.";
+  progress.textContent="Audio generated successfully · estimated "+estimatedMinutes+" minutes · "+prepared.length+" chapter(s) · "+totalChunks+" short segments.";
  }catch(error){
   progress.textContent="Audio generation stopped: "+(error.message||"Please try again.");
  }finally{button.disabled=false;}
