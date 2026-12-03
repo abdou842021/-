@@ -60,7 +60,7 @@ async function send(){
  messages.push({role:"user",parts:[{text}]});
  const context=window.LectureCraftAPI?.getContext?.(text)||null;
  try{
-  const response=await fetch(endpoint+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages.slice(-16),context}),signal:AbortSignal.timeout(50000)});
+  const response=await fetch(endpoint+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages.slice(-16),context,responseStyle:$ai("aiLanguage").value}),signal:AbortSignal.timeout(50000)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||("AI service returned "+response.status));
   if(typeof data.reply!=="string")throw new Error("The AI service returned an unexpected response.");
