@@ -23,6 +23,7 @@ See [QUALITY_AUDIT.md](QUALITY_AUDIT.md) for the adversarial review, known limit
 - Optional Gemini AI companion for lecture questions, section rewriting and study-pack generation, with English-only, Arabic explanation, or bilingual teaching modes.
 - AI answers can include short, exact source quotations that the Worker verifies against the selected lecture excerpts before displaying them.
 - AI-generated Mermaid flowcharts and mind maps, rendered with strict security settings and downloadable as SVG or Mermaid source.
+- AI-generated slide decks with per-slide source quotations, print-to-PDF layout, standalone HTML export, and optional device read-aloud.
 - Downloadable Markdown study packs containing the AI summary, key points, flashcards and quiz.
 - Every AI action is presented as a proposal; the user must approve it before it changes the current document.
 - Browser text-to-speech playback.
