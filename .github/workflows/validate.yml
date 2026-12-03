@@ -35,6 +35,11 @@ jobs:
           grep -q 'function generateLectureAudio()' app.js
           grep -q 'url.pathname === "/audio"' worker/index.js
           grep -q 'gemini-3.8-flash-tts' worker/index.js
+          grep -q 'EDGE_TTS_URL' worker/index.js
+          grep -q 'decodeAudioPcm16' app.js
+          grep -q 'audio/mpeg' app.js
+          test -s edge-tts-service/server.js
+          test -s edge-tts-service/package.json
           grep -q 'function renderSlides()' app.js
           grep -q 'create_slides' worker/index.js
           grep -q 'responseStyle' worker/index.js
