@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "" };
+const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null };
 const dictionary = {
   "assess":"يُقيِّم","assessment":"تقييم","analyze":"يُحلِّل","analysis":"تحليل","approach":"نهج / مقاربة",
   "archaic":"قديم متقادِم","benevolent":"خَيِّر / مُحسن","commence":"يبدأ / يشرع","concept":"مفهوم",
@@ -19,6 +19,10 @@ const dictionary = {
 };
 const drop = $("drop"), fileInput = $("file"), make = $("make"), paper = $("paper");
 function toast(message) { const el=$("toast"); el.textContent=message; el.style.display="block"; clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.display="none",3200); }
+function hashText(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+function localKey(kind){return "lecturecraft:"+kind+":"+state.docKey;}
+function loadLocalStudyData(){try{state.notes=JSON.parse(localStorage.getItem(localKey("notes"))||"{}")||{};}catch{state.notes={};}try{state.review=JSON.parse(localStorage.getItem(localKey("review"))||"{}")||{};}catch{state.review={};}}
+function saveLocalStudyData(kind,value){try{localStorage.setItem(localKey(kind),JSON.stringify(value));}catch{toast("Local storage is full or unavailable. Export your notes to keep a copy.");}}
 function loadScript(url) { return new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=url;s.onload=resolve;s.onerror=()=>reject(new Error("A document-reading library could not load. Check your connection and try again."));document.head.appendChild(s);}); }
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function choose(file) {
@@ -130,6 +134,20 @@ const studioOutput=$("studioOutput");
 function lectureChunks(){
  return state.sections.flatMap((section,index)=>section.body.join(" ").split(/(?<=[.!?])\s+/).filter(x=>x.trim().length>35).map(sentence=>({heading:section.heading,index,text:sentence.trim()})));
 }
+function buildReviewCards(){
+ const chunks=lectureChunks(),cards=[];
+ findTerms(editedText()).forEach(word=>{
+  const source=chunks.find(c=>c.text.toLowerCase().includes(word.toLowerCase()));
+  const front=source?source.text.replace(new RegExp("\\b"+word+"\\b","i"),"________"):("What does “"+word+"” mean in this lecture?");
+  cards.push({id:"term:"+word,front,back:word+" — "+dictionary[word],source:source?.heading||"Key vocabulary",sectionIndex:source?.index??-1});
+ });
+ return cards;
+}
+function scheduleReview(card,rating){
+ const previous=state.review[card.id]||{reps:0},days={again:1/144,hard:1,good:3,easy:7}[rating]||1;
+ state.review[card.id]={reps:previous.reps+1,due:Date.now()+days*86400000,lastRating:rating};
+ saveLocalStudyData("review",state.review);
+}
 function selectStudio(tool){
  document.querySelectorAll(".studio-tile").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
  if(!state.sections.length){studioOutput.innerHTML='<div class="output-kicker">ADD A SOURCE FIRST</div><h3>Your study tools are waiting</h3><p class="output-help">Upload and prepare a lecture to activate the learning studio.</p>';return;}
@@ -142,6 +160,10 @@ function selectStudio(tool){
  if(tool==="quiz")renderQuiz();
  if(tool==="guide")renderGuide();
  if(tool==="listen")renderListen();
+  if(tool==="review")renderDueReview();
+  if(tool==="notes")renderNotes();
+  if(tool==="focus")renderFocusReader();
+  if(tool==="pack")renderStudyPack();
 }
 function answerQuestion(){
  const input=$("question"),target=$("answer");if(!input||!target)return;
@@ -154,22 +176,52 @@ function answerQuestion(){
 function renderMindMap(){
  studioOutput.innerHTML='<div class="output-kicker">CONCEPT MAP</div><h3>'+escapeHtml(state.title)+'</h3><p class="output-help">A structural map built from the headings and opening ideas in your source.</p>'+state.sections.map(s=>'<div class="mind-branch"><b>'+escapeHtml(s.heading)+'</b>'+s.body.slice(0,2).map(p=>'<p>↳ '+escapeHtml(p.slice(0,220))+'</p>').join("")+'</div>').join("")+'<p class="studio-note">This map reflects the document structure; it does not infer relationships that are not stated in the source.</p>';
 }
-let cardIndex=0,cardFlipped=false,cardSet=[];
+let cardIndex=0,cardFlipped=false,cardSet=[],reviewQueue=[],reviewIndex=0,reviewFlipped=false;
 function renderFlashcards(){
- const terms=findTerms(editedText());
- cardSet=terms.map(word=>({front:word,back:dictionary[word],source:"Vocabulary"}));
- lectureChunks().slice(0,12).forEach(c=>{const key=c.text.split(/\s+/).slice(0,5).join(" ");if(key.length>8&&!cardSet.some(x=>x.front===key))cardSet.push({front:key+"…",back:c.text,source:c.heading});});
- cardIndex=0;cardFlipped=false;
- if(!cardSet.length){studioOutput.innerHTML='<h3>No suitable cards found</h3><p class="output-help">This short lecture did not contain enough recognizable terms or sentences.</p>';return;}
+ cardSet=buildReviewCards();cardIndex=0;cardFlipped=false;
+ if(!cardSet.length){studioOutput.innerHTML='<h3>No vocabulary cards found</h3><p class="output-help">The built-in deck uses recognized terms from the starter dictionary. Ask the AI companion for a broader source-based study pack.</p>';return;}
  drawCard();
 }
 function drawCard(){
- const c=cardSet[cardIndex];
- studioOutput.innerHTML='<div class="output-kicker">FLASHCARDS · '+(cardIndex+1)+' / '+cardSet.length+'</div><h3>Recall before you reveal</h3><div class="flashcard" id="flashcard"><div class="'+(cardFlipped?"back":"front")+'">'+escapeHtml(cardFlipped?c.back:c.front)+'</div><small>'+escapeHtml(cardFlipped?c.source:"Tap the card to reveal")+'</small></div><div class="tool-controls"><button id="cardPrev">Previous</button><button id="cardFlip">Reveal / hide</button><button id="cardNext">Next</button></div><p class="studio-note">Cards are created from recognized vocabulary and sentences in your uploaded source. Review their context.</p>';
+ const c=cardSet[cardIndex],saved=state.review[c.id],due=saved?.due?new Date(saved.due).toLocaleDateString():"Not reviewed yet";
+ studioOutput.innerHTML='<div class="output-kicker">FLASHCARDS · '+(cardIndex+1)+' / '+cardSet.length+'</div><h3>Recall before you reveal</h3><div class="flashcard" id="flashcard"><div class="'+(cardFlipped?"back":"front")+'">'+escapeHtml(cardFlipped?c.back:c.front)+'</div><small>'+escapeHtml(cardFlipped?c.source:"Tap the card to reveal")+'</small></div><p class="studio-note">Next scheduled review: '+escapeHtml(due)+'. Rate the card after revealing its answer.</p><div class="rating-row">'+(cardFlipped?'<button data-rate="again">Again · 10 min</button><button data-rate="hard">Hard · 1 day</button><button data-rate="good">Good · 3 days</button><button data-rate="easy">Easy · 7 days</button>':'')+'</div><div class="tool-controls"><button id="cardPrev">Previous</button><button id="cardFlip">Reveal / hide</button><button id="cardNext">Next</button><button id="goReview">Due review</button></div>';
  $("flashcard").addEventListener("click",()=>{cardFlipped=!cardFlipped;drawCard();});
  $("cardFlip").addEventListener("click",()=>{cardFlipped=!cardFlipped;drawCard();});
  $("cardPrev").addEventListener("click",()=>{cardIndex=(cardIndex-1+cardSet.length)%cardSet.length;cardFlipped=false;drawCard();});
  $("cardNext").addEventListener("click",()=>{cardIndex=(cardIndex+1)%cardSet.length;cardFlipped=false;drawCard();});
+ $("goReview").addEventListener("click",()=>selectStudio("review"));
+ studioOutput.querySelectorAll("[data-rate]").forEach(b=>b.addEventListener("click",()=>{scheduleReview(c,b.dataset.rate);cardIndex=(cardIndex+1)%cardSet.length;cardFlipped=false;drawCard();}));
+}
+function renderDueReview(){
+ const all=buildReviewCards(),now=Date.now();reviewQueue=all.filter(c=>(state.review[c.id]?.due||0)<=now);reviewIndex=0;
+ if(!reviewQueue.length){const next=all.map(c=>state.review[c.id]?.due||0).filter(t=>t>now).sort((a,b)=>a-b)[0];studioOutput.innerHTML='<div class="output-kicker">SPACED REPETITION</div><h3>No cards due right now</h3><p class="output-help">'+(next?'Your next scheduled review is '+new Date(next).toLocaleString()+'.':'Open Flashcards to begin your first review.')+'</p><div class="tool-controls"><button id="openCards">Open flashcards</button></div>';$("openCards").addEventListener("click",()=>selectStudio("cards"));return;}drawDueReview();
+}
+function drawDueReview(){
+ const c=reviewQueue[reviewIndex];
+ if(!c){studioOutput.innerHTML='<div class="output-kicker">REVIEW COMPLETE</div><h3>Session complete</h3><p class="output-help">You reviewed '+reviewQueue.length+' due cards. Your next session will be scheduled automatically.</p>';return;}
+ studioOutput.innerHTML='<div class="output-kicker">DUE REVIEW · '+(reviewIndex+1)+' / '+reviewQueue.length+'</div><h3>Try to remember before revealing</h3><div class="flashcard" id="dueCard"><div class="'+(reviewFlipped?"back":"front")+'">'+escapeHtml(reviewFlipped?c.back:c.front)+'</div><small>'+escapeHtml(reviewFlipped?c.source:"Tap to reveal the answer")+'</small></div><div class="rating-row">'+(reviewFlipped?'<button data-due-rate="again">Again · 10 min</button><button data-due-rate="hard">Hard · 1 day</button><button data-due-rate="good">Good · 3 days</button><button data-due-rate="easy">Easy · 7 days</button>':'')+'</div><p class="studio-note">Your ratings are saved only in this browser on this device.</p>';
+ $("dueCard").addEventListener("click",()=>{reviewFlipped=!reviewFlipped;drawDueReview();});
+ studioOutput.querySelectorAll("[data-due-rate]").forEach(b=>b.addEventListener("click",()=>{scheduleReview(c,b.dataset.dueRate);reviewIndex++;reviewFlipped=false;drawDueReview();}));
+}
+function renderNotes(){
+ studioOutput.innerHTML='<div class="output-kicker">PERSONAL NOTES</div><h3>Your notes, section by section</h3><p class="output-help">Notes are saved locally in this browser for this lecture. They are not sent to the AI service unless you copy them into the chat.</p>'+state.sections.map((s,i)=>'<div class="note-section"><b>'+escapeHtml(s.heading)+'</b><textarea data-note-index="'+i+'" placeholder="Write your own explanation, questions or examples…">'+escapeHtml(state.notes[i]||"")+'</textarea></div>').join("")+'<div class="tool-controls"><button id="exportNotes">Export notes as TXT</button></div>';
+ studioOutput.querySelectorAll("[data-note-index]").forEach(area=>area.addEventListener("input",e=>{state.notes[e.currentTarget.dataset.noteIndex]=e.currentTarget.value;saveLocalStudyData("notes",state.notes);}));
+ $("exportNotes").addEventListener("click",()=>{const text=state.sections.map((s,i)=>s.heading+"\n"+(state.notes[i]||"")).join("\n\n");download(new Blob([state.title+" — Personal notes\n\n"+text],{type:"text/plain;charset=utf-8"}),safeName()+"-notes.txt");});
+}
+function renderFocusReader(){
+ let size=15,line=1.9;
+ studioOutput.innerHTML='<div class="output-kicker">FOCUS READER</div><h3>Read without visual clutter</h3><p class="output-help">Adjust text size and spacing. Tap a paragraph to focus it; tap again to remove focus.</p><div class="reader-controls"><button id="fontDown">A−</button><button id="fontUp">A+</button><button id="lineDown">Tighter lines</button><button id="lineUp">Wider lines</button><span id="readerSettings" class="studio-note">15 px · 1.9 line spacing</span></div><div class="reader-text" id="readerText">'+state.sections.map(s=>'<h3>'+escapeHtml(s.heading)+'</h3>'+s.body.map(p=>'<p>'+escapeHtml(p)+'</p>').join("")).join("")+'</div>';
+ const reader=$("readerText"),settings=$("readerSettings"),update=()=>{reader.style.fontSize=size+"px";reader.style.lineHeight=line;settings.textContent=size+" px · "+line.toFixed(1)+" line spacing";};
+ $("fontDown").addEventListener("click",()=>{size=Math.max(12,size-1);update();});$("fontUp").addEventListener("click",()=>{size=Math.min(22,size+1);update();});
+ $("lineDown").addEventListener("click",()=>{line=Math.max(1.4,line-.1);update();});$("lineUp").addEventListener("click",()=>{line=Math.min(2.5,line+.1);update();});
+ reader.querySelectorAll("p").forEach(p=>p.addEventListener("click",()=>p.classList.toggle("focused-line")));update();
+}
+function renderStudyPack(){
+ const pack=state.studyPack;if(!pack){studioOutput.innerHTML='<div class="output-kicker">AI STUDY PACK</div><h3>Build a complete study pack</h3><p class="output-help">Ask the AI companion to create a study pack from this lecture. It can prepare a concise summary, key points, flashcards and a quiz. Review its proposal before approving it.</p>';return;}
+ const cards=pack.flashcards.map((c,i)=>'<details class="study-pack-card"><summary>'+(i+1)+'. '+escapeHtml(c.question)+'</summary><p>'+escapeHtml(c.answer)+'</p><div class="source">Source: '+escapeHtml(state.sections[c.sectionIndex]?.heading||"Lecture")+(c.sourceQuote?' · “'+escapeHtml(c.sourceQuote)+'”':'')+'</div></details>').join("");
+ const quiz=pack.quiz.map((q,i)=>'<div class="study-pack-quiz"><b>'+(i+1)+'. '+escapeHtml(q.question)+'</b>'+q.options.map((o,j)=>'<label><input type="radio" name="packq'+i+'" value="'+j+'"> '+escapeHtml(o)+'</label>').join("")+'<div class="quiz-feedback" id="packFeedback'+i+'"></div><div class="source">'+escapeHtml(state.sections[q.sectionIndex]?.heading||"Lecture")+(q.sourceQuote?' · “'+escapeHtml(q.sourceQuote)+'”':'')+'</div></div>').join("");
+ studioOutput.innerHTML='<div class="output-kicker">AI-GENERATED · GROUNDED IN YOUR LECTURE</div><h3>'+escapeHtml(pack.title||"Your study pack")+'</h3><p class="output-help">'+escapeHtml(pack.summary||"")+'</p><h3>Key points</h3><ul>'+pack.keyPoints.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul><h3>Flashcards</h3>'+cards+'<h3>Practice quiz</h3>'+quiz+'<div class="tool-controls"><button id="gradePackQuiz">Check quiz answers</button></div><p class="studio-note">AI-generated material can contain errors. Verify important details against the original lecture.</p>';
+ $("gradePackQuiz").addEventListener("click",()=>{let score=0;pack.quiz.forEach((q,i)=>{const selected=studioOutput.querySelector('input[name="packq'+i+'"]:checked'),ok=selected&&Number(selected.value)===q.answerIndex;if(ok)score++;$("packFeedback"+i).textContent=ok?"Correct. "+q.explanation:"Review: "+q.explanation;});toast("Study-pack quiz: "+score+" / "+pack.quiz.length);});
 }
 function renderQuiz(){
  const terms=findTerms(editedText()).slice(0,8);
@@ -197,7 +249,7 @@ make.addEventListener("click",async()=>{
     const result=await extractText(state.file);
     if(!result.text||!result.text.trim()) throw new Error("No selectable text was found. This PDF may be a scanned image; OCR support is not included yet.");
     state.text=result.text;state.pageCount=result.pages??"—";
-    const parsed=splitSections(result.text);state.title=parsed.title;state.sections=parsed.sections;
+    const parsed=splitSections(result.text);state.title=parsed.title;state.sections=parsed.sections;state.docKey=hashText(result.text);state.studyPack=null;loadLocalStudyData();
     render();$("stats").classList.remove("hidden");$("searchbar").classList.remove("hidden");selectStudio("ask");
     ["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=false);
     $("status").textContent="Preview ready";toast("Your lecture is ready. Review the text before exporting.");
@@ -266,6 +318,15 @@ window.LectureCraftAPI = {
    if(typeof action.heading==="string"&&action.heading.length<=180) state.sections[i].heading=action.heading;
    if(Array.isArray(action.body)&&action.body.length<=80&&action.body.every(x=>typeof x==="string"&&x.length<=3000)) state.sections[i].body=action.body;
    render(); return "The selected section was updated. Review it before exporting.";
+  }
+  if(action.type==="create_study_pack"){
+   if(!state.sections.length)throw new Error("Prepare a lecture before creating a study pack.");
+   if(!Array.isArray(action.flashcards)||!Array.isArray(action.quiz)||!Array.isArray(action.keyPoints))throw new Error("The study pack is incomplete.");
+   const flashcards=action.flashcards.slice(0,30).filter(c=>c&&typeof c.question==="string"&&typeof c.answer==="string").map(c=>({question:c.question.slice(0,500),answer:c.answer.slice(0,1600),sectionIndex:Number.isInteger(c.sectionIndex)&&c.sectionIndex>=0&&c.sectionIndex<state.sections.length?c.sectionIndex:0,sourceQuote:typeof c.sourceQuote==="string"?c.sourceQuote.slice(0,500):""}));
+   const quiz=action.quiz.slice(0,20).filter(q=>q&&typeof q.question==="string"&&Array.isArray(q.options)&&q.options.length>=2&&q.options.length<=5&&Number.isInteger(q.answerIndex)&&q.answerIndex>=0&&q.answerIndex<q.options.length).map(q=>({question:q.question.slice(0,500),options:q.options.map(x=>String(x).slice(0,400)),answerIndex:q.answerIndex,explanation:String(q.explanation||"").slice(0,1000),sectionIndex:Number.isInteger(q.sectionIndex)&&q.sectionIndex>=0&&q.sectionIndex<state.sections.length?q.sectionIndex:0,sourceQuote:typeof q.sourceQuote==="string"?q.sourceQuote.slice(0,500):""}));
+   if(!flashcards.length||!quiz.length)throw new Error("The AI study pack did not contain enough valid cards and questions.");
+   state.studyPack={title:String(action.title||"Lecture study pack").slice(0,160),summary:String(action.summary||"").slice(0,3000),keyPoints:action.keyPoints.slice(0,15).map(x=>String(x).slice(0,500)),flashcards,quiz};
+   selectStudio("pack");return "Your AI study pack has been added. Review the summary, flashcards and quiz.";
   }
   throw new Error("This action is not supported yet.");
  }
