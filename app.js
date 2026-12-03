@@ -241,3 +241,8 @@ $("find").addEventListener("click",()=>{
   $("searchCount").textContent=count+" match"+(count===1?"":"es");
 });
 $("search").addEventListener("keydown",e=>{if(e.key==="Enter")$("find").click();});
+
+$("reset").addEventListener("click",()=>{
+ if("speechSynthesis" in window) speechSynthesis.cancel();
+ selectStudio("ask");
+});
