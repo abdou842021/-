@@ -55,6 +55,7 @@ Never put an API key in index.html, app.js, ai-assistant.js, GitHub, or browser 
 - Mermaid diagrams can be downloaded as SVG or source; embedding them directly inside Word/PDF exports is not implemented yet.
 - Notes and review progress are stored locally in this browser and do not sync between devices.
 - Browser read-aloud uses device speech synthesis; it is not a generated podcast.
+- Slide decks currently export as printable PDF (through the browser print dialog) or standalone HTML; direct PowerPoint (.pptx) and rendered video (.mp4) exports are not implemented yet.
 - A public Worker URL can be called by other people. Configure an allowed origin and Cloudflare rate limiting / abuse protection before sharing it widely; CORS alone is not authentication.
 
 ## Run locally
