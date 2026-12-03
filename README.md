@@ -45,7 +45,7 @@ The app can be hosted as a static site on GitHub Pages. In the repository, open 
 - docx.js 9.5.1 — DOCX generation.
 
 ## Privacy
-The selected file is read with the browser File API and processed locally. The app does not send its contents to a LectureCraft server. Third-party library files are fetched from CDNs when needed.
+The selected file is read with the browser File API and processed locally; there is no LectureCraft file-upload endpoint. If you use the optional AI companion, the current chat and a compact excerpt of the lecture are sent to your configured Cloudflare Worker and then to xAI/Grok. Notes and review progress remain in this browser. Do not send confidential material to the AI service. Third-party library files are fetched from CDNs when needed.
 
 
 ## AI companion
