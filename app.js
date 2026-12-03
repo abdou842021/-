@@ -356,7 +356,7 @@ async function generateLectureAudio(){
  const prepared=chosen.filter(x=>x.section).map(({section,index})=>({title:section.heading,index,chunks:splitAudioText(section.heading+". "+section.body.join(" "))})).filter(x=>x.chunks.length);
  const totalChars=prepared.reduce((n,x)=>n+x.chunks.join(" ").length,0),totalChunks=prepared.reduce((n,x)=>n+x.chunks.length,0);
  if(!prepared.length){progress.textContent="There is no readable text in the selected section.";return;}
- if(totalChars>60000||totalChunks>48){progress.textContent="This selection exceeds the current limit (60,000 characters / 48 short segments). Split it into smaller parts.";return;}
+ if(totalChars>30000||totalChunks>24){progress.textContent="This selection exceeds the mobile-safe limit (30,000 characters / 24 short segments). Split it into smaller parts.";return;}
  button.disabled=true;results.innerHTML="";
  lectureAudioUrls.forEach(url=>URL.revokeObjectURL(url));lectureAudioUrls=[];
  const voice=$("audioVoice").value,styles={lesson:"Clear educational narration, measured pace, articulate pronunciation.",audiobook:"Calm audiobook narration, natural pauses, steady pace.",engaging:"Engaging teacher-style narration, expressive but clear, natural pace."};
