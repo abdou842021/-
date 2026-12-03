@@ -128,7 +128,7 @@ function updateStats(){
 
 const studioOutput=$("studioOutput");
 function lectureChunks(){
- return state.sections.flatMap((section,index)=>section.body.join(" ").split(/(?<=[.!?])\\s+/).filter(x=>x.trim().length>35).map(sentence=>({heading:section.heading,index,text:sentence.trim()})));
+ return state.sections.flatMap((section,index)=>section.body.join(" ").split(/(?<=[.!?])\s+/).filter(x=>x.trim().length>35).map(sentence=>({heading:section.heading,index,text:sentence.trim()})));
 }
 function selectStudio(tool){
  document.querySelectorAll(".studio-tile").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
@@ -158,7 +158,7 @@ let cardIndex=0,cardFlipped=false,cardSet=[];
 function renderFlashcards(){
  const terms=findTerms(editedText());
  cardSet=terms.map(word=>({front:word,back:dictionary[word],source:"Vocabulary"}));
- lectureChunks().slice(0,12).forEach(c=>{const key=c.text.split(/\\s+/).slice(0,5).join(" ");if(key.length>8&&!cardSet.some(x=>x.front===key))cardSet.push({front:key+"…",back:c.text,source:c.heading});});
+ lectureChunks().slice(0,12).forEach(c=>{const key=c.text.split(/\s+/).slice(0,5).join(" ");if(key.length>8&&!cardSet.some(x=>x.front===key))cardSet.push({front:key+"…",back:c.text,source:c.heading});});
  cardIndex=0;cardFlipped=false;
  if(!cardSet.length){studioOutput.innerHTML='<h3>No suitable cards found</h3><p class="output-help">This short lecture did not contain enough recognizable terms or sentences.</p>';return;}
  drawCard();
