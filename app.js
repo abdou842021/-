@@ -116,7 +116,7 @@ function render(){
   paper.innerHTML='<div class="paper-top"><span>LectureCraft · Study edition</span><span>'+new Date().toLocaleDateString()+'</span></div><h1 class="doc-title" contenteditable="true" id="editableTitle">'+escapeHtml(title)+'</h1><div class="doc-meta">SOURCE: '+escapeHtml(state.fileName.toUpperCase())+' · REVIEW AND EDIT BEFORE EXPORT</div>'+blocks+glossary+'<p class="empty-note">Arabic entries are dictionary suggestions. Verify the intended meaning in context.</p>';
   $("editableTitle").addEventListener("input",e=>state.title=e.currentTarget.innerText.trim());
   paper.querySelectorAll("[data-heading]").forEach(el=>el.addEventListener("input",e=>{state.sections[Number(e.currentTarget.dataset.heading)].heading=e.currentTarget.innerText.trim();}));
-  paper.querySelectorAll("[data-body]").forEach(el=>el.addEventListener("input",e=>{state.sections[Number(e.currentTarget.dataset.body)].body=e.currentTarget.innerText.split(/\n+/).map(x=>x.trim()).filter(Boolean);updateStats();}));
+  paper.querySelectorAll("[data-body]").forEach(el=>el.addEventListener("input",e=>{const clean=e.currentTarget.cloneNode(true);clean.querySelectorAll(".translation").forEach(n=>n.remove());state.sections[Number(e.currentTarget.dataset.body)].body=clean.innerText.split(/\n+/).map(x=>x.trim()).filter(Boolean);updateStats();}));
   updateStats();
 }
 function updateStats(){
