@@ -1,0 +1,21 @@
+name: Validate static app
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required files
+        run: |
+          test -s index.html
+          test -s app.js
+          grep -q 'type="module" src="./app.js"' index.html
+      - name: Check JavaScript syntax
+        run: node --check app.js
