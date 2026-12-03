@@ -20,7 +20,7 @@ See [QUALITY_AUDIT.md](QUALITY_AUDIT.md) for the adversarial review, known limit
 - Vocabulary flashcards, quiz and spaced-repetition scheduling.
 - Private section-by-section notes saved in this browser, with TXT export.
 - Focus reader with adjustable font size and line spacing.
-- Optional Gemini AI companion for lecture questions, section rewriting and study-pack generation.
+- Optional Gemini AI companion for lecture questions, section rewriting and study-pack generation, with English-only, Arabic explanation, or bilingual teaching modes.
 - AI answers can include short, exact source quotations that the Worker verifies against the selected lecture excerpts before displaying them.
 - AI-generated Mermaid flowcharts and mind maps, rendered with strict security settings and downloadable as SVG or Mermaid source.
 - Downloadable Markdown study packs containing the AI summary, key points, flashcards and quiz.
