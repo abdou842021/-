@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null, diagram: null };
+const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null, diagram: null, importId: 0 };
 const dictionary = {
   "assess":"يُقيِّم","assessment":"تقييم","analyze":"يُحلِّل","analysis":"تحليل","approach":"نهج / مقاربة",
   "archaic":"قديم متقادِم","benevolent":"خَيِّر / مُحسن","commence":"يبدأ / يشرع","concept":"مفهوم",
@@ -30,12 +30,13 @@ function choose(file) {
   const ext=file.name.split(".").pop().toLowerCase();
   if (!["pdf","docx","txt"].includes(ext)) { toast("Please choose a PDF, DOCX or TXT file."); return; }
   if (file.size > 40*1024*1024) { toast("This file is larger than the 40 MB limit."); return; }
-  state.file=file; state.fileName=file.name;
-  state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;
+  state.importId++;state.file=file; state.fileName=file.name;
+  state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;state.docKey="";state.notes={};state.review={};
   ["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=true);
   $("stats").classList.add("hidden");$("searchbar").classList.add("hidden");
+  paper.innerHTML='<div class="paper-top"><span>LectureCraft · Study edition</span><span>Preview</span></div><div class="placeholder"><div class="book">✧</div><h3>Your new lecture is selected.</h3><p>Prepare this file to build a fresh document. The previous lecture is no longer shown.</p></div>';
   $("filename").textContent=file.name+" · "+(file.size/1024/1024).toFixed(2)+" MB";
-  make.disabled=false; $("status").textContent="File selected";
+  make.disabled=false; $("status").textContent="File selected";selectStudio("ask");
 }
 drop.addEventListener("click",()=>fileInput.click());
 drop.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fileInput.click();}});
@@ -282,17 +283,19 @@ document.querySelectorAll(".studio-tile").forEach(button=>button.addEventListene
 
 make.addEventListener("click",async()=>{
   if(!state.file)return;
+  const importId=++state.importId,file=state.file;
   make.disabled=true;$("status").textContent="Preparing document…";
   try{
-    const result=await extractText(state.file);
+    const result=await extractText(file);
+    if(importId!==state.importId||file!==state.file)return;
     if(!result.text||!result.text.trim()) throw new Error("No selectable text was found. This PDF may be a scanned image; OCR support is not included yet.");
     state.text=result.text;state.pageCount=result.pages??"—";
     const parsed=splitSections(result.text);state.title=parsed.title;state.sections=parsed.sections;state.docKey=hashText(result.text);state.studyPack=null;state.diagram=null;loadLocalStudyData();
     render();$("stats").classList.remove("hidden");$("searchbar").classList.remove("hidden");selectStudio("ask");
     ["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=false);
     $("status").textContent="Preview ready";toast("Your lecture is ready. Review the text before exporting.");
-  }catch(err){$("status").textContent="Could not read file";toast(err.message||"Could not read this document.");}
-  finally{make.disabled=false;}
+  }catch(err){if(importId===state.importId&&file===state.file){$("status").textContent="Could not read file";toast(err.message||"Could not read this document.");}}
+  finally{if(importId===state.importId&&file===state.file)make.disabled=false;}
 });
 function editedText(){return state.sections.map(s=>s.heading+"\n"+s.body.join("\n")).join("\n\n");}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);}
@@ -318,10 +321,12 @@ $("downloadDocx").addEventListener("click",async()=>{
   }catch(err){toast(err.message||"Word export failed.");}
 });
 $("reset").addEventListener("click",()=>{
-  state.file=null;state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;fileInput.value="";$("filename").textContent="";
+  state.importId++;if("speechSynthesis" in window)speechSynthesis.cancel();
+  state.file=null;state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;state.docKey="";state.notes={};state.review={};fileInput.value="";$("filename").textContent="";
   make.disabled=true;["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=true);
   $("stats").classList.add("hidden");$("searchbar").classList.add("hidden");$("status").textContent="Waiting for a file";
   paper.innerHTML='<div class="paper-top"><span>LectureCraft · Study edition</span><span>Preview</span></div><div class="placeholder"><div class="book">✧</div><h3>Your lecture, refined.</h3><p>Upload a PDF, Word document or text file. Its structured, editable study preview will appear here.</p></div>';
+  selectStudio("ask");
 });
 $("style").addEventListener("change",()=>{if(state.sections.length)render();});
 ["highlight","arabicGlossary","inlineArabic","keepOriginal"].forEach(id=>$(id).addEventListener("change",()=>{if(state.sections.length)render();}));
@@ -332,10 +337,7 @@ $("find").addEventListener("click",()=>{
 });
 $("search").addEventListener("keydown",e=>{if(e.key==="Enter")$("find").click();});
 
-$("reset").addEventListener("click",()=>{
- if("speechSynthesis" in window) speechSynthesis.cancel();
- selectStudio("ask");
-});
+
 
 // Public, narrow interface for the AI companion. The model cannot directly execute arbitrary JavaScript.
 window.LectureCraftAPI = {
