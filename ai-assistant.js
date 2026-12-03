@@ -1,10 +1,22 @@
 const $ai=id=>document.getElementById(id);
 const messages=[];let pendingAction=null,busy=false,verifiedEndpoint=null;
 
-function addMessage(role,text){
+function addMessage(role,text,sources=[]){
  const el=document.createElement("div");el.className="ai-msg "+(role==="user"?"user":"assistant");
  const label=document.createElement("small");label.textContent=role==="user"?"YOU":"LECTURECRAFT AI";
- el.append(label,document.createTextNode(text));$ai("aiMessages").append(el);$ai("aiMessages").scrollTop=$ai("aiMessages").scrollHeight;
+ el.append(label,document.createTextNode(text));
+ if(role!=="user"&&Array.isArray(sources)&&sources.length){
+  const evidence=document.createElement("div");evidence.className="ai-sources";
+  const heading=document.createElement("b");heading.textContent="Verified lecture sources";evidence.append(heading);
+  sources.forEach((source,index)=>{
+   const item=document.createElement("div");item.className="ai-source";
+   const title=document.createElement("small");title.textContent="["+String(index+1)+"] "+String(source.sectionTitle||"Lecture section");
+   const quote=document.createElement("p");quote.textContent="“"+String(source.quote||"")+"”";
+   item.append(title,quote);evidence.append(item);
+  });
+  el.append(evidence);
+ }
+ $ai("aiMessages").append(el);$ai("aiMessages").scrollTop=$ai("aiMessages").scrollHeight;
 }
 function showProposal(action){
  pendingAction=action;$ai("aiProposalHost").innerHTML="";if(!action)return;
@@ -36,7 +48,7 @@ async function send(){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||("AI service returned "+response.status));
   if(typeof data.reply!=="string")throw new Error("The AI service returned an unexpected response.");
-  addMessage("assistant",data.reply);messages.push({role:"model",parts:[{text:JSON.stringify(data)}]});
+  addMessage("assistant",data.reply,data.sources||[]);messages.push({role:"model",parts:[{text:JSON.stringify(data)}]});
   showProposal(data.action||null);$ai("aiState").textContent="Gemini connected";
  }catch(error){
   addMessage("assistant","I could not complete the request. Check the Worker connection and try again. ("+error.message+")");
