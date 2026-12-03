@@ -2,15 +2,17 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_CONTEXT_CHARS = 18000;
 const MAX_MESSAGE_CHARS = 7000;
 
-function corsHeaders(origin, env) {
+function corsHeaders(origin, env, publicHealth = false) {
   const allowed = (env.ALLOWED_ORIGIN || "").trim();
-  return {
-    "Access-Control-Allow-Origin": allowed || "*",
+  const headers = {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
+  if (allowed && origin === allowed) headers["Access-Control-Allow-Origin"] = allowed;
+  else if (publicHealth) headers["Access-Control-Allow-Origin"] = "*";
+  return headers;
 }
 
 
@@ -193,17 +195,31 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const allowedOrigin = (env.ALLOWED_ORIGIN || "").trim();
-    const headers = corsHeaders(origin, env);
+    const url = new URL(request.url);
+    const isHealthCheck = url.pathname === "/health" && request.method === "GET";
+    const headers = corsHeaders(origin, env, isHealthCheck);
 
-    if (allowedOrigin && origin && origin !== allowedOrigin) {
-      return Response.json({ error: "Origin not allowed" }, { status: 403, headers });
+    // Health is intentionally public and contains no credentials. All paid/quota-bearing
+    // endpoints require an exact browser-origin allowlist and reject origin-less calls.
+    if (isHealthCheck) {
+      return Response.json({
+        ok: true,
+        provider: "Gemini",
+        configured: Boolean(env.GEMINI_API_KEY),
+        originConfigured: Boolean(allowedOrigin),
+        audioTts: Boolean(env.GEMINI_API_KEY),
+        audioModel: env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts",
+        audioReady: Boolean((env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET) || env.GEMINI_API_KEY),
+        audioProviders: { edge: Boolean(env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET), gemini: Boolean(env.GEMINI_API_KEY), device: true }
+      }, { headers });
+    }
+    if (!allowedOrigin) {
+      return Response.json({ error: "Worker setup incomplete: configure ALLOWED_ORIGIN with the exact published website origin." }, { status: 503, headers });
+    }
+    if (!origin || origin !== allowedOrigin) {
+      return Response.json({ error: "Origin not allowed. Use the published LectureCraft website." }, { status: 403, headers });
     }
     if (request.method === "OPTIONS") return new Response(null, { headers });
-
-    const url = new URL(request.url);
-    if (url.pathname === "/health" && request.method === "GET") {
-      return Response.json({ ok: true, provider: "Gemini", configured: Boolean(env.GEMINI_API_KEY), audioTts: Boolean(env.GEMINI_API_KEY), audioModel: env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts", audioReady: Boolean((env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET) || env.GEMINI_API_KEY), audioProviders: { edge: Boolean(env.EDGE_TTS_URL && env.EDGE_TTS_SHARED_SECRET), gemini: Boolean(env.GEMINI_API_KEY), device: true } }, { headers });
-    }
 
     if (url.pathname === "/audio" && request.method === "POST") {
       try {
