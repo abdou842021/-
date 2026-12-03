@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null, diagram: null, importId: 0 };
+const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null, diagram: null, slides: null, importId: 0 };
 const dictionary = {
   "assess":"يُقيِّم","assessment":"تقييم","analyze":"يُحلِّل","analysis":"تحليل","approach":"نهج / مقاربة",
   "archaic":"قديم متقادِم","benevolent":"خَيِّر / مُحسن","commence":"يبدأ / يشرع","concept":"مفهوم",
@@ -31,7 +31,7 @@ function choose(file) {
   if (!["pdf","docx","txt"].includes(ext)) { toast("Please choose a PDF, DOCX or TXT file."); return; }
   if (file.size > 40*1024*1024) { toast("This file is larger than the 40 MB limit."); return; }
   state.importId++;state.file=file; state.fileName=file.name;
-  state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;state.docKey="";state.notes={};state.review={};
+  state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;state.slides=null;state.docKey="";state.notes={};state.review={};
   ["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=true);
   $("stats").classList.add("hidden");$("searchbar").classList.add("hidden");
   paper.innerHTML='<div class="paper-top"><span>LectureCraft · Study edition</span><span>Preview</span></div><div class="placeholder"><div class="book">✧</div><h3>Your new lecture is selected.</h3><p>Prepare this file to build a fresh document. The previous lecture is no longer shown.</p></div>';
@@ -173,6 +173,7 @@ function selectStudio(tool){
   if(tool==="notes")renderNotes();
   if(tool==="focus")renderFocusReader();
   if(tool==="pack")renderStudyPack();
+ if(tool==="slides")renderSlides();
 }
 function answerQuestion(){
  const input=$("question"),target=$("answer");if(!input||!target)return;
@@ -246,6 +247,16 @@ function renderFocusReader(){
  $("fontDown").addEventListener("click",()=>{size=Math.max(12,size-1);update();});$("fontUp").addEventListener("click",()=>{size=Math.min(22,size+1);update();});
  $("lineDown").addEventListener("click",()=>{line=Math.max(1.4,line-.1);update();});$("lineUp").addEventListener("click",()=>{line=Math.min(2.5,line+.1);update();});
  reader.querySelectorAll("p").forEach(p=>p.addEventListener("click",()=>p.classList.toggle("focused-line")));update();
+}
+function renderSlides(){
+ const deck=state.slides;
+ if(!deck){studioOutput.innerHTML='<div class="output-kicker">AI SLIDE DECK</div><h3>Turn the lecture into a teaching presentation</h3><p class="output-help">Ask the AI companion: “Create a slide deck from this lecture.” Each slide will include concise teaching points and a verifiable source quotation.</p>';return;}
+ const slides=deck.slides.map((slide,i)=>'<article class="slide-card"><div class="slide-number">LECTURECRAFT · '+String(i+1).padStart(2,"0")+' / '+deck.slides.length+'</div><h2>'+escapeHtml(slide.title)+'</h2><ul>'+slide.bullets.map(point=>'<li>'+escapeHtml(point)+'</li>').join("")+'</ul>'+(slide.narration?'<p class="slide-narration">'+escapeHtml(slide.narration)+'</p>':'')+'<div class="slide-source"><b>Source · '+escapeHtml(state.sections[slide.sectionIndex]?.heading||"Lecture")+'</b><p>“'+escapeHtml(slide.sourceQuote)+'”</p></div></article>').join("");
+ studioOutput.innerHTML='<div class="output-kicker">AI-GENERATED · SOURCE-REFERENCED PRESENTATION</div><h3>'+escapeHtml(deck.title)+'</h3><p class="output-help">Review the teaching sequence and quotations. Print to PDF for a slide handout, or use the device speech engine to read the narration aloud.</p><div class="slide-actions tool-controls"><button id="printSlides">Print / Save as PDF</button><button id="readSlides">Read narration aloud</button><button id="stopSlides">Stop reading</button><button id="downloadSlidesHtml">Download HTML</button></div><div class="slide-deck">'+slides+'</div><p class="studio-note">The slides are AI-generated study material. Confirm every claim against the cited source passage. Read-aloud uses your device’s speech synthesis.</p>';
+ $("printSlides").addEventListener("click",()=>{document.body.classList.add("print-slides");window.print();document.body.classList.remove("print-slides");});
+ $("readSlides").addEventListener("click",()=>{if(!("speechSynthesis" in window)){toast("Speech synthesis is unavailable in this browser.");return;}speechSynthesis.cancel();const narration=deck.slides.map(s=>[s.title,...s.bullets,s.narration||""].filter(Boolean).join(". "));narration.forEach((line,i)=>{const utterance=new SpeechSynthesisUtterance(line);utterance.rate=0.92;if(i===narration.length-1)utterance.onend=()=>toast("Slide narration finished.");speechSynthesis.speak(utterance);});});
+ $("stopSlides").addEventListener("click",()=>{if("speechSynthesis" in window)speechSynthesis.cancel();});
+ $("downloadSlidesHtml").addEventListener("click",()=>{const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+escapeHtml(deck.title)+'</title><style>body{font:16px/1.6 Arial,sans-serif;color:#203840;background:#f1f5f2;margin:0;padding:24px}.slide{max-width:900px;min-height:80vh;margin:20px auto;padding:48px;background:white;border:1px solid #dce5df;border-radius:16px;page-break-after:always}.slide h1{font-size:2rem;color:#285e60}.slide li{margin:12px 0}.source{margin-top:32px;padding:14px;background:#f3f6f2;border-left:3px solid #b78c4d}@media print{body{background:white;padding:0}.slide{border:0;border-radius:0;margin:0;min-height:90vh;break-after:page}}</style><body><h1>'+escapeHtml(deck.title)+'</h1>'+deck.slides.map((s,i)=>'<section class="slide"><small>SLIDE '+(i+1)+' / '+deck.slides.length+'</small><h1>'+escapeHtml(s.title)+'</h1><ul>'+s.bullets.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul>'+(s.narration?'<p>'+escapeHtml(s.narration)+'</p>':'')+'<div class="source"><b>'+escapeHtml(state.sections[s.sectionIndex]?.heading||"Lecture")+'</b><p>'+escapeHtml(s.sourceQuote)+'</p></div></section>').join("")+'</body></html>';download(new Blob([html],{type:"text/html;charset=utf-8"}),safeName()+"-slides.html");});
 }
 function renderStudyPack(){
  const pack=state.studyPack;if(!pack){studioOutput.innerHTML='<div class="output-kicker">AI STUDY PACK</div><h3>Build a complete study pack</h3><p class="output-help">Ask the AI companion to create a study pack from this lecture. It can prepare a concise summary, key points, flashcards and a quiz. Review its proposal before approving it.</p>';return;}
@@ -322,7 +333,7 @@ $("downloadDocx").addEventListener("click",async()=>{
 });
 $("reset").addEventListener("click",()=>{
   state.importId++;if("speechSynthesis" in window)speechSynthesis.cancel();
-  state.file=null;state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;state.docKey="";state.notes={};state.review={};fileInput.value="";$("filename").textContent="";
+  state.file=null;state.text="";state.sections=[];state.title="";state.pageCount=0;state.studyPack=null;state.diagram=null;state.slides=null;state.docKey="";state.notes={};state.review={};fileInput.value="";$("filename").textContent="";
   make.disabled=true;["reset","downloadTxt","downloadDocx","printPdf"].forEach(id=>$(id).disabled=true);
   $("stats").classList.add("hidden");$("searchbar").classList.add("hidden");$("status").textContent="Waiting for a file";
   paper.innerHTML='<div class="paper-top"><span>LectureCraft · Study edition</span><span>Preview</span></div><div class="placeholder"><div class="book">✧</div><h3>Your lecture, refined.</h3><p>Upload a PDF, Word document or text file. Its structured, editable study preview will appear here.</p></div>';
@@ -428,6 +439,13 @@ window.LectureCraftAPI = {
    if(action.diagramType==="flowchart"?!/^flowchart\s+(TD|TB|LR|RL|BT)\b/i.test(code):action.diagramType==="mindmap"?!/^mindmap\b/i.test(code):true)throw new Error("Only supported flowcharts and mind maps can be rendered.");
    state.diagram={title:String(action.title||"Lecture diagram").slice(0,160),diagramType:action.diagramType,sectionIndex:i,sourceQuote:quote,mermaid:code};
    selectStudio("diagram");return "The diagram is ready. Review its structure and download the SVG or Mermaid source if needed.";
+  }
+  if(action.type==="create_slides"){
+   if(!state.sections.length||!Array.isArray(action.slides))throw new Error("The slide deck is incomplete.");
+   const slides=action.slides.slice(0,18).filter(slide=>slide&&typeof slide.title==="string"&&Array.isArray(slide.bullets)&&slide.bullets.length>=2&&slide.bullets.length<=6&&Number.isInteger(slide.sectionIndex)&&slide.sectionIndex>=0&&slide.sectionIndex<state.sections.length&&typeof slide.sourceQuote==="string"&&slide.sourceQuote.trim().length>=12&&state.sections[slide.sectionIndex].body.join("\n").toLocaleLowerCase().includes(slide.sourceQuote.trim().toLocaleLowerCase())).map(slide=>({title:slide.title.slice(0,160),bullets:slide.bullets.filter(x=>typeof x==="string").slice(0,6).map(x=>x.slice(0,400)),narration:String(slide.narration||"").slice(0,1200),sectionIndex:slide.sectionIndex,sourceQuote:slide.sourceQuote.trim().slice(0,500)}));
+   if(slides.length<3)throw new Error("The slide deck needs at least three source-verified slides. Ask the AI to regenerate it.");
+   state.slides={title:String(action.title||"Lecture presentation").slice(0,180),slides};
+   selectStudio("slides");return "The slide deck is ready. Review the slides and their source quotations before printing or reading them aloud.";
   }
   if(action.type==="create_study_pack"){
    if(!state.sections.length)throw new Error("Prepare a lecture before creating a study pack.");
