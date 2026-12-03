@@ -30,6 +30,11 @@ jobs:
           grep -q 'min-height:44px' index.html
           grep -q 'id="aiLanguage"' index.html
           grep -q 'data-tool="slides"' index.html
+          grep -q 'data-tool="audio"' index.html
+          grep -q 'function renderLectureAudio()' app.js
+          grep -q 'function generateLectureAudio()' app.js
+          grep -q 'url.pathname === "/audio"' worker/index.js
+          grep -q 'gemini-3.8-flash-tts' worker/index.js
           grep -q 'function renderSlides()' app.js
           grep -q 'create_slides' worker/index.js
           grep -q 'responseStyle' worker/index.js
