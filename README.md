@@ -4,6 +4,8 @@ LectureCraft is a browser-first workspace that turns lecture files into editable
 
 ## Current features
 
+See [QUALITY_AUDIT.md](QUALITY_AUDIT.md) for the adversarial review, known limitations, release gates, and roadmap.
+
 - Import one PDF, DOCX or TXT lecture (40 MB maximum).
 - Extract selectable PDF text with Mozilla PDF.js.
 - Extract DOCX text with Mammoth.js.
