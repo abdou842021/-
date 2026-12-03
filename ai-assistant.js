@@ -26,7 +26,8 @@ function showProposal(action){
   set_design:"Update the document design and vocabulary display settings.",
   rewrite_section:"Rewrite section "+(Number(action.sectionIndex)+1)+" of the current lecture.",
   create_study_pack:"Create a source-grounded study pack with "+(action.flashcards?.length||0)+" flashcards and "+(action.quiz?.length||0)+" quiz questions.",
-  create_diagram:"Create a "+action.diagramType+" diagram from section "+(Number(action.sectionIndex)+1)+"."
+  create_diagram:"Create a "+action.diagramType+" diagram from section "+(Number(action.sectionIndex)+1)+".",
+  create_slides:"Create a "+(action.slides?.length||0)+"-slide presentation with source evidence."
  };
  const detail=document.createElement("p");detail.textContent=descriptions[action.type]||"Apply the proposed change.";
  box.append(title,detail);
@@ -41,6 +42,8 @@ function showProposal(action){
  }else if(action.type==="create_diagram"){
   const heading=document.createElement("b");heading.textContent=String(action.title||"Lecture diagram");preview.append(heading);
   const evidence=document.createElement("p");evidence.textContent="Based on: "+String(action.sourceQuote||"");preview.append(evidence);
+ }else if(action.type==="create_slides"){
+  (Array.isArray(action.slides)?action.slides.slice(0,4):[]).forEach((slide,index)=>{const heading=document.createElement("b");heading.textContent=(index+1)+". "+String(slide.title||"Slide");preview.append(heading);(Array.isArray(slide.bullets)?slide.bullets.slice(0,3):[]).forEach(point=>{const p=document.createElement("p");p.textContent=String(point);preview.append(p);});const evidence=document.createElement("small");evidence.textContent="Source: "+String(slide.sourceQuote||"");preview.append(evidence);});
  }else if(action.type==="set_design"){
   const p=document.createElement("p");p.textContent="Selected style: "+String(action.style||"");preview.append(p);
  }
