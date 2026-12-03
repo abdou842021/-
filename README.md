@@ -22,7 +22,7 @@ LectureCraft is a lightweight, browser-first lecture formatting workspace.
 Serve this folder with any static web server, then open `index.html`. A local server is recommended for module loading and PDF.js workers.
 
 ## Hosting
-The app can be hosted as a static site (for example, GitHub Pages) once Pages is enabled for the repository. No paid server is required for the current local-processing features.
+The app can be hosted as a static site on GitHub Pages. In the repository, open Settings → Pages and set the build/deployment source to GitHub Actions. The included workflow deploys the root folder after each push to main. No paid server is required for the current local-processing features.
 
 ## Main files
 - `index.html`: interface and styles.
