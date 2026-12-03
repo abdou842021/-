@@ -38,7 +38,7 @@ The AI companion requires a Cloudflare Worker and a Gemini API key:
 1. Follow worker/README.md. For the Edge TTS primary provider, deploy the optional `edge-tts-service` folder using the included `render.yaml`, then configure its URL and shared secret in the Cloudflare Worker.
 2. Deploy worker/index.js as a Cloudflare Worker.
 3. Add GEMINI_API_KEY as a Cloudflare secret.
-4. Optionally configure GEMINI_MODEL and ALLOWED_ORIGIN.
+4. Optionally configure GEMINI_MODEL; set ALLOWED_ORIGIN to the exact published website origin before using chat or generated audio.
 5. Copy the Worker URL into the AI companion and press Connect. LectureCraft checks the Worker's health endpoint before enabling chat.
 
 Never put an API key in index.html, app.js, ai-assistant.js, GitHub, or browser storage. The browser sends chat and selected lecture excerpts to the configured Worker and then to Gemini. API usage may have quotas or costs; check the current provider terms.
