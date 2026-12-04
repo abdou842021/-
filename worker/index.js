@@ -312,7 +312,7 @@ export default {
             else (data.photos || []).forEach(item => results.push({ provider:"Pexels",type:"photo",url:item.src?.large2x||item.src?.large,previewUrl:item.src?.medium,pageUrl:item.url,author:item.photographer||"Pexels contributor",license:"Pexels License" }));
           }
         }
-        if (env.PIXABAY_API_KEY && results.length < 8) {
+        if (kind === "video" && env.PIXABAY_API_KEY && results.length < 8) {
           const path = kind === "video" ? "videos/" : "";
           const pixUrl = "https://pixabay.com/api/" + path + "?key=" + encodeURIComponent(env.PIXABAY_API_KEY) + "&q=" + encodeURIComponent(query) + "&per_page=8&safesearch=true";
           const res = await fetch(pixUrl, { signal: AbortSignal.timeout(18000) });
@@ -345,7 +345,7 @@ export default {
         // A missing or sleeping stock provider must not prevent graphic fallback scenes.
       }
       const unique = [...new Map(results.filter(item => item.url && item.pageUrl).map(item => [item.pageUrl,item])).values()].slice(0,10);
-      return Response.json({ results: unique, providers: { pexels: Boolean(env.PEXELS_API_KEY), pixabay: Boolean(env.PIXABAY_API_KEY), commons: true } }, { headers });
+      return Response.json({ results: unique, providers: { pexels: Boolean(env.PEXELS_API_KEY), pixabay: Boolean(env.PIXABAY_API_KEY), commons: true } }, { headers: { ...headers, "Cache-Control": "public, max-age=86400" } });
     }
 
     if (url.pathname === "/audio" && request.method === "POST") {
