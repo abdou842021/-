@@ -34,54 +34,58 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
 
 function drawScene(ctx, canvas, deckTitle, slide, index, total, progress) {
   const w = canvas.width, h = canvas.height;
-  ctx.fillStyle = "#102d32"; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "#173e43"; ctx.fillRect(0, 0, w, 13);
-  ctx.fillStyle = "#d6b878"; ctx.fillRect(0, 0, Math.max(0, w * progress), 13);
-  ctx.fillStyle = "#c6d7cf"; ctx.font = "500 18px Arial";
-  ctx.fillText("LECTURECRAFT  /  " + String(index + 1).padStart(2, "0") + " — " + total, 58, 58);
-  ctx.fillStyle = "#a7c4bd"; ctx.font = "16px Arial";
-  ctx.fillText(String(deckTitle || "LECTURE").slice(0, 76).toUpperCase(), 58, 88);
-  const cardX = 54, cardY = 126, cardW = w - 108, cardH = h - 184;
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, 0.94 + progress * 0.06);
-  roundedRect(ctx, cardX, cardY, cardW, cardH, 24);
-  ctx.fillStyle = "#f7f4e9"; ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = "#39747a"; roundedRect(ctx, cardX + 30, cardY + 30, 9, 66, 5); ctx.fill();
-  ctx.fillStyle = "#173e43"; ctx.font = "bold 35px Arial";
-  const titleLines = wrapText(ctx, slide.title, cardX + 62, cardY + 61, cardW - 120, 44, 2);
-  let y = cardY + 95 + titleLines * 42;
-  ctx.fillStyle = "#4e6261"; ctx.font = "24px Arial";
-  const bullets = (slide.bullets || []).slice(0, 4);
-  // Turn teaching points into a connected concept board instead of a plain bullet list.
-  const rootW = Math.min(390, cardW - 100), rootH = 48;
-  const rootX = (w - rootW) / 2, rootY = cardY + 112;
-  ctx.fillStyle = "#245e5a"; roundedRect(ctx, rootX, rootY, rootW, rootH, 12); ctx.fill();
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px Arial"; ctx.textAlign = "center";
-  wrapText(ctx, slide.title, w / 2, rootY + 29, rootW - 24, 23, 1);
-  const gap = 18, nodeW = (cardW - 92 - gap) / 2, nodeH = 54;
-  const startX = cardX + 38, startY = rootY + 76;
-  bullets.forEach((bullet, i) => {
-    const col = i % 2, row = Math.floor(i / 2);
-    const nx = startX + col * (nodeW + gap), ny = startY + row * 67;
-    ctx.strokeStyle = "#b78c4d"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(w / 2, rootY + rootH); ctx.lineTo(w / 2, startY - 12); ctx.lineTo(nx + nodeW / 2, startY - 12); ctx.lineTo(nx + nodeW / 2, ny); ctx.stroke();
-    roundedRect(ctx, nx, ny, nodeW, nodeH, 10);
-    ctx.fillStyle = "#e8f1eb"; ctx.fill();
-    ctx.strokeStyle = "#c9ddd1"; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = "#2c5550"; ctx.font = "bold 17px Arial"; ctx.textAlign = "left";
-    wrapText(ctx, bullet, nx + 13, ny + 22, nodeW - 26, 19, 2);
-  });
-  ctx.textAlign = "left";
-  if (slide.narration) {
-    ctx.fillStyle = "#71817b"; ctx.font = "italic 17px Arial";
-    wrapText(ctx, slide.narration, cardX + 62, cardY + cardH - 54, cardW - 124, 22, 2);
+  const palette = { bg:"#102d32", panel:"#f7f4e9", ink:"#173e43", accent:"#b78c4d", node:"#e8f1eb", line:"#9bb9aa", muted:"#71817b" };
+  ctx.fillStyle=palette.bg;ctx.fillRect(0,0,w,h);
+  ctx.fillStyle="#173e43";ctx.fillRect(0,0,w,12);
+  ctx.fillStyle="#d6b878";ctx.fillRect(0,0,w*progress,12);
+  ctx.fillStyle="#c6d7cf";ctx.font="500 17px Arial";ctx.fillText("LECTURECRAFT  /  "+String(index+1).padStart(2,"0")+" — "+total,48,48);
+  ctx.fillStyle="#a7c4bd";ctx.font="15px Arial";ctx.fillText(String(deckTitle||"LECTURE").slice(0,76).toUpperCase(),48,76);
+  const x=42,y=104,cw=w-84,ch=h-148;
+  roundedRect(ctx,x,y,cw,ch,22);ctx.fillStyle=palette.panel;ctx.fill();
+  ctx.fillStyle=palette.accent;roundedRect(ctx,x+26,y+25,7,55,4);ctx.fill();
+  ctx.fillStyle=palette.ink;ctx.font="bold 30px Arial";ctx.textAlign="left";
+  const titleLines=wrapText(ctx,slide.title,x+52,y+57,cw-100,37,2);
+  const type=slide.visualType||"concept";
+  const labels={concept:"CORE IDEA",process:"SEQUENCE",comparison:"COMPARE",timeline:"CHRONOLOGY",cycle:"REPEATING CYCLE",hierarchy:"LEVELS"};
+  ctx.fillStyle=palette.muted;ctx.font="bold 13px Arial";ctx.fillText(labels[type]||labels.concept,x+52,y+91+titleLines*30);
+  const items=(slide.bullets||[]).slice(0,5);
+  const cx=w/2, top=y+130+titleLines*16;
+  const node=(label,nx,ny,nw,nh,number=true)=>{
+    ctx.save();roundedRect(ctx,nx,ny,nw,nh,11);ctx.fillStyle=palette.node;ctx.fill();
+    ctx.strokeStyle="#c9ddd1";ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle=palette.ink;ctx.font="bold 16px Arial";ctx.textAlign="left";
+    if(number){ctx.fillStyle=palette.accent;ctx.font="bold 13px Arial";ctx.fillText(String(items.indexOf(label)+1).padStart(2,"0"),nx+12,ny+21);}
+    wrapText(ctx,label,nx+(number?39:14),ny+25,nw-(number?52:28),18,2);ctx.restore();
+  };
+  const connector=(x1,y1,x2,y2)=>{ctx.strokeStyle=palette.line;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
+  if(type==="comparison"&&items.length>=2){
+    const gap=20,half=(cw-90-gap)/2,nx=x+35,ny=top+28,nh=Math.min(92,(ch-210)/2);
+    const mid=items.length/2,split=Math.ceil(mid);
+    const left=items.slice(0,split),right=items.slice(split);
+    [left,right].forEach((group,col)=>{const gx=nx+col*(half+gap);roundedRect(ctx,gx,ny,half,35,9);ctx.fillStyle=col?"#dce9ef":"#e9e2cf";ctx.fill();ctx.fillStyle=palette.ink;ctx.font="bold 14px Arial";ctx.textAlign="center";ctx.fillText(col?"GROUP B":"GROUP A",gx+half/2,ny+23);group.forEach((item,i)=>node(item,gx,ny+48+i*(nh+10),half,nh));});
+  }else if(type==="timeline"||type==="process"){
+    const count=Math.max(1,items.length),gap=12,available=ch-205,stepH=Math.min(57,Math.max(38,(available-(count-1)*gap)/count)),startY=top+14;
+    items.forEach((item,i)=>{const ny=startY+i*(stepH+gap),nw=cw-130,nx=x+65;if(i)connector(cx,ny-10,cx,ny);node(item,nx,ny,nw,stepH);});
+  }else if(type==="cycle"&&items.length>=3){
+    const radius=Math.min(122,Math.max(82,(ch-100)/2)),angles=items.map((_,i)=>-Math.PI/2+i*2*Math.PI/items.length);
+    const points=angles.map(angle=>({x:cx+Math.cos(angle)*radius,y:top+105+Math.sin(angle)*radius*.62}));
+    points.forEach((p,i)=>{const q=points[(i+1)%points.length];connector(p.x,p.y,q.x,q.y);});
+    points.forEach((p,i)=>node(items[i],p.x-100,p.y-24,200,50));
+  }else if(type==="hierarchy"&&items.length>=2){
+    const rootW=Math.min(390,cw-100),rootX=cx-rootW/2,rootY=top+8;
+    roundedRect(ctx,rootX,rootY,rootW,46,10);ctx.fillStyle="#245e5a";ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 16px Arial";ctx.textAlign="center";wrapText(ctx,slide.title,cx,rootY+27,rootW-20,18,1);
+    const cols=Math.min(3,items.length),gap=10,nw=(cw-80-(cols-1)*gap)/cols,ny=rootY+90;
+    items.forEach((item,i)=>{const col=i%cols,row=Math.floor(i/cols),nx=x+40+col*(nw+gap),yy=ny+row*66;connector(cx,rootY+46,nx+nw/2,yy);node(item,nx,yy,nw,55);});
+  }else{
+    const rootW=Math.min(370,cw-100),rootX=cx-rootW/2,rootY=top+8;
+    roundedRect(ctx,rootX,rootY,rootW,48,12);ctx.fillStyle="#245e5a";ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 17px Arial";ctx.textAlign="center";wrapText(ctx,slide.title,cx,rootY+29,rootW-24,20,1);
+    const cols=items.length>3?2:1,gap=14,nw=(cw-90-(cols-1)*gap)/cols,nh=items.length>3?58:64,startY=rootY+76;
+    items.forEach((item,i)=>{const col=i%cols,row=Math.floor(i/cols),nx=x+45+col*(nw+gap),ny=startY+row*(nh+12);connector(cx,rootY+48,nx+nw/2,ny);node(item,nx,ny,nw,nh);});
   }
-  ctx.fillStyle = "#d4c49d"; ctx.font = "16px Arial";
-  ctx.fillText("KEY IDEA  •  LEARN  •  REVIEW", 58, h - 30);
-  ctx.fillStyle = "#d4c49d"; ctx.textAlign = "right";
-  ctx.fillText(String(Math.round(progress * 100)) + "%", w - 58, h - 30);
-  ctx.textAlign = "left";
+  ctx.textAlign="left";
+  if(slide.narration){ctx.fillStyle=palette.muted;ctx.font="italic 14px Arial";wrapText(ctx,slide.narration,x+38,y+ch-45,cw-76,18,2);}
+  ctx.fillStyle="#d4c49d";ctx.font="14px Arial";ctx.fillText("SOURCE-GROUNDED TEACHING SCENE",48,h-22);
+  ctx.textAlign="right";ctx.fillText(String(Math.round(progress*100))+"%",w-48,h-22);ctx.textAlign="left";
 }
 
 export async function renderVideoStudio(deck, sections, output, toast) {
