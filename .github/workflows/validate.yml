@@ -17,6 +17,7 @@ jobs:
           test -s index.html
           test -s app.js
           test -s video-studio.js
+          test -s script-video-studio.js
           test -s ai-assistant.js
           test -s worker/index.js
           test -s worker/README.md
@@ -31,6 +32,9 @@ jobs:
           grep -q 'min-height:44px' index.html
           grep -q 'id="aiLanguage"' index.html
           grep -q 'data-tool="slides"' index.html
+          grep -q 'data-tool="scriptVideo"' index.html
+          grep -q 'url.pathname === "/script-scenes"' worker/index.js
+          grep -q 'url.pathname === "/media-search"' worker/index.js
           grep -q 'data-tool="audio"' index.html
           grep -q 'function renderLectureAudio()' app.js
           grep -q 'function generateLectureAudio()' app.js
@@ -48,6 +52,7 @@ jobs:
         run: |
           node --check app.js
           node --check video-studio.js
+          node --check script-video-studio.js
           node --check ai-assistant.js
           node --input-type=module --check < worker/index.js
           node --check edge-tts-service/server.js
