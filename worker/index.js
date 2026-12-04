@@ -293,6 +293,63 @@ export default {
       }
     }
 
+    if (url.pathname === "/generate-image" && request.method === "POST") {
+      try {
+        const rawBody = await readLimitedBody(request, 10000);
+        if (new TextEncoder().encode(rawBody).byteLength > 10000) {
+          return Response.json({ error: "Image prompt is too large." }, { status: 413, headers });
+        }
+        if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+          return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+        }
+        if (!env.GEMINI_API_KEY) {
+          return Response.json({ error: "Missing GEMINI_API_KEY Worker secret." }, { status: 503, headers });
+        }
+        const body = JSON.parse(rawBody);
+        const promptText = typeof body.prompt === "string" ? body.prompt.trim() : "";
+        const title = typeof body.title === "string" ? body.title.trim().slice(0, 180) : "";
+        const narration = typeof body.narration === "string" ? body.narration.trim().slice(0, 900) : "";
+        const ratio = ["16:9", "9:16", "1:1", "4:3", "3:4"].includes(body.aspectRatio) ? body.aspectRatio : "16:9";
+        if (promptText.length < 8 || promptText.length > 1800) {
+          return Response.json({ error: "Describe the illustration in 8 to 1,800 characters." }, { status: 400, headers });
+        }
+        const model = /^[a-zA-Z0-9._-]+$/.test(env.GEMINI_IMAGE_MODEL || "") ? env.GEMINI_IMAGE_MODEL : "gemini-3.1-flash-lite-image";
+        const instruction = [
+          "Create one polished, accurate educational illustration for a lecture video.",
+          "Visual direction: clean editorial educational artwork, clear focal subject, professional composition, restrained palette, high contrast, no watermark, no logos, no decorative frame.",
+          "Do not add captions, labels, letters, numbers, or written text inside the image. The video editor adds readable captions separately.",
+          "Do not invent factual details. Illustrate only the concept and scene described.",
+          "Scene title: " + title,
+          "Scene narration context: " + narration,
+          "Visual brief: " + promptText
+        ].join("\n");
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: instruction }] }],
+            generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: ratio, imageSize: "1K" } }
+          }),
+          signal: AbortSignal.timeout(90000)
+        });
+        if (!response.ok) {
+          return Response.json({ error: response.status === 429 ? "Image generation quota or rate limit reached. Try again later." : response.status === 403 ? "Image generation is not enabled for this API key or billing project." : "The image provider could not generate this illustration.", providerStatus: response.status }, { status: response.status === 429 ? 429 : 502, headers });
+        }
+        const payload = await response.json();
+        const parts = payload.candidates?.[0]?.content?.parts || [];
+        const imagePart = parts.find(part => part.inlineData?.data || part.inline_data?.data);
+        const imageData = imagePart?.inlineData?.data || imagePart?.inline_data?.data || "";
+        const mimeType = imagePart?.inlineData?.mimeType || imagePart?.inline_data?.mime_type || "image/png";
+        if (!imageData || !/^image\/(png|jpeg|webp)$/.test(mimeType) || imageData.length > 9000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageData)) {
+          return Response.json({ error: "The image model returned no usable image. Try a simpler visual description." }, { status: 502, headers });
+        }
+        return Response.json({ imageBase64: imageData, mimeType, provider: "Gemini " + model, model, aspectRatio: ratio }, { headers: { ...headers, "Cache-Control": "no-store" } });
+      } catch (error) {
+        const timeout = error?.name === "TimeoutError";
+        return Response.json({ error: timeout ? "Image generation timed out. Try again." : "The image request could not be processed. Please retry." }, { status: timeout ? 504 : 500, headers });
+      }
+    }
+
     if (url.pathname === "/media-search" && request.method === "GET") {
       const query = (url.searchParams.get("q") || "").trim().slice(0, 120);
       const kind = url.searchParams.get("type") === "photo" ? "photo" : "video";
