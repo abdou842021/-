@@ -141,7 +141,7 @@ export function renderScriptVideoStudio(output, toast) {
     }catch(error){progress.textContent=error.message||"Video export failed.";}
     finally{button.disabled=false;if(recorder&&recorder.state!=="inactive")recorder.stop();if(stream)stream.getTracks().forEach(t=>t.stop());if(audioContext)await audioContext.close().catch(()=>{});}
   }
-  function creditsHtml(items){const unique=[...new Map(items.filter(s=>s.media).map(s=>[s.media.pageUrl,s.media])).values()];return unique.map(m=>'<p class="script-credit">'+esc(m.provider)+' · '+esc(m.author||"Contributor")+' · <a href="'+esc(m.pageUrl||"#")+'" target="_blank" rel="noopener">Source</a></p>').join("");}
+  function creditsHtml(items){const unique=[...new Map(items.filter(s=>s.media&&!s.media.isGenerated&&s.media.pageUrl).map(s=>[s.media.pageUrl,s.media])).values()];return unique.map(m=>'<p class="script-credit">'+esc(m.provider)+' · '+esc(m.author||"Contributor")+' · <a href="'+esc(m.pageUrl||"#")+'" target="_blank" rel="noopener">Source</a></p>').join("");}
 }
 async function loadVisual(media){
   if(!media)return null;
