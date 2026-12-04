@@ -61,7 +61,7 @@ export function renderScriptVideoStudio(output, toast) {
         <button type="button" class="quiet" data-generate-image="${i}">Generate AI illustration · about $0.034</button>
         <div class="script-media-row">
           ${s.media? (s.media.type==="video"?'<video muted playsinline preload="metadata" src="'+esc(s.media.previewUrl||s.media.url)+'"></video>':'<img loading="lazy" src="'+esc(s.media.previewUrl||s.media.url)+'" alt="">'):'<div class="script-media-empty">No matching stock media yet. A generated graphic scene will be used.</div>'}
-          <div class="script-media-info">${s.media?'<b>'+esc(s.media.provider)+' · '+esc(s.media.type)+'</b><small>'+esc(s.media.author||"Contributor")+'</small><a href="'+esc(s.media.pageUrl||"#")+'" target="_blank" rel="noopener">Source & license details</a>':'<b>Graphic fallback</b><small>Uses animated typography and shapes.</small>'}
+          <div class="script-media-info">${s.media?'<b>'+esc(s.media.provider)+' · '+esc(s.media.type)+'</b><small>'+esc(s.media.author||"Contributor")+'</small>${s.media.isGenerated?'<small>AI-generated illustration</small>':'<a href="'+esc(s.media.pageUrl||"#")+'" target="_blank" rel="noopener">Source & license details</a>'}':'<b>Graphic fallback</b><small>Uses animated typography and shapes.</small>'}
           <select data-media-scene="${i}"><option value="-1">Use graphic scene</option>${s.candidates.map((m,j)=>'<option value="'+j+'" '+(s.media===m?'selected':'')+'>'+esc(m.provider+' · '+m.type+' · '+(m.author||'Contributor'))+'</option>').join("")}</select>
           <button type="button" class="quiet" data-retry-media="${i}">Search again</button></div>
         </div>
