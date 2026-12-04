@@ -53,12 +53,26 @@ function drawScene(ctx, canvas, deckTitle, slide, index, total, progress) {
   let y = cardY + 95 + titleLines * 42;
   ctx.fillStyle = "#4e6261"; ctx.font = "24px Arial";
   const bullets = (slide.bullets || []).slice(0, 4);
+  // Turn teaching points into a connected concept board instead of a plain bullet list.
+  const rootW = Math.min(390, cardW - 100), rootH = 48;
+  const rootX = (w - rootW) / 2, rootY = cardY + 112;
+  ctx.fillStyle = "#245e5a"; roundedRect(ctx, rootX, rootY, rootW, rootH, 12); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px Arial"; ctx.textAlign = "center";
+  wrapText(ctx, slide.title, w / 2, rootY + 29, rootW - 24, 23, 1);
+  const gap = 18, nodeW = (cardW - 92 - gap) / 2, nodeH = 54;
+  const startX = cardX + 38, startY = rootY + 76;
   bullets.forEach((bullet, i) => {
-    ctx.fillStyle = "#b78c4d"; ctx.beginPath(); ctx.arc(cardX + 78, y - 8, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#344b4b";
-    const lines = wrapText(ctx, bullet, cardX + 102, y, cardW - 160, 31, 2);
-    y += lines * 31 + 24;
+    const col = i % 2, row = Math.floor(i / 2);
+    const nx = startX + col * (nodeW + gap), ny = startY + row * 67;
+    ctx.strokeStyle = "#b78c4d"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(w / 2, rootY + rootH); ctx.lineTo(w / 2, startY - 12); ctx.lineTo(nx + nodeW / 2, startY - 12); ctx.lineTo(nx + nodeW / 2, ny); ctx.stroke();
+    roundedRect(ctx, nx, ny, nodeW, nodeH, 10);
+    ctx.fillStyle = "#e8f1eb"; ctx.fill();
+    ctx.strokeStyle = "#c9ddd1"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = "#2c5550"; ctx.font = "bold 17px Arial"; ctx.textAlign = "left";
+    wrapText(ctx, bullet, nx + 13, ny + 22, nodeW - 26, 19, 2);
   });
+  ctx.textAlign = "left";
   if (slide.narration) {
     ctx.fillStyle = "#71817b"; ctx.font = "italic 17px Arial";
     wrapText(ctx, slide.narration, cardX + 62, cardY + cardH - 54, cardW - 124, 22, 2);
