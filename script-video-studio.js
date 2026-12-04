@@ -71,6 +71,7 @@ export function renderScriptVideoStudio(output, toast) {
   }
   function renderExport(){
     exportHost.innerHTML='<div class="script-export-panel"><label>Voice<select id="scriptVideoVoice"><option value="en-US-AriaNeural">English US · Aria</option><option value="en-US-GuyNeural">English US · Guy</option><option value="en-GB-SoniaNeural">English UK · Sonia</option><option value="ar-SA-ZariyahNeural">Arabic · Zariyah</option><option value="ar-EG-SalmaNeural">Arabic · Salma</option></select></label><label>Aspect ratio<select id="scriptVideoRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><button class="primary" id="renderScriptVideo">Generate narrated video</button><p id="scriptRenderStatus" class="audio-progress">Selected media will be combined with scene narration and source credits.</p><div id="scriptRenderResult"></div></div>';
+    $("scriptVideoVoice").value = $("scriptVideoLanguage").value === "ar" ? "ar-SA-ZariyahNeural" : "en-US-AriaNeural";
     $("renderScriptVideo").addEventListener("click",()=>renderVideo());
   }
   async function renderVideo(){
