@@ -239,7 +239,7 @@ export default {
           type: "object", additionalProperties: false,
           properties: {
             title: { type: "string" },
-            scenes: { type: "array", minItems: 3, maxItems: 18, items: {
+            scenes: { type: "array", items: {
               type: "object", additionalProperties: false,
               properties: {
                 title: { type: "string" },
