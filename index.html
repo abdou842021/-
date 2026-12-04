@@ -126,6 +126,33 @@ mark.search-hit{background:#ffe08a;color:#213b3b;border-radius:3px;padding:0 1px
 
 
 .audio-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.audio-settings label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#405a56}.audio-settings select{width:100%;padding:10px;border:1px solid #dfe7e1;border-radius:9px;background:white;color:#19343b}.audio-progress{font-size:12px;color:#55736c;margin:12px 0}.audio-result{border:1px solid #e5ebe5;border-radius:12px;background:#fff;padding:14px;margin:12px 0}.audio-result h4{font-size:14px;margin:0 0 8px;color:#315b60}.audio-result audio{width:100%;margin:8px 0}.audio-result a{display:inline-block;color:#315b60;font-size:12px;font-weight:700;margin-top:6px}.audio-warning{padding:11px;background:#fbf6e9;border-radius:9px;color:#806c4b;font-size:11px;line-height:1.6;margin:12px 0}@media(max-width:650px){.audio-settings{grid-template-columns:1fr}}
+/* Readability and visual lesson cards */
+body{background:#f4f7f4!important;color:#203b40!important}
+.top{background:#fdfefd!important;color:#193b40!important;border-bottom:1px solid #dfe9e3;box-shadow:0 3px 16px #183c3b0b}
+.top-right{color:#58706e!important}.privacy{border-color:#d5e2dc!important;color:#55716a!important}
+.studio,.preview,.panel,.ai-assistant{background:#fff!important;color:#203b40!important}
+.slide-card.visual-slide-card{position:relative;max-width:820px;margin:0 auto;background:linear-gradient(145deg,#fff,#f5faf6)!important;color:#203b40!important;border:1px solid #dce9e1!important;border-radius:22px!important;padding:clamp(22px,4vw,42px)!important;box-shadow:0 15px 42px #1d514010!important;min-height:400px}
+.visual-slide-card h2{color:#1e5050!important;font-size:clamp(23px,4vw,34px)!important;line-height:1.3}
+.slide-symbol{position:absolute;right:28px;top:22px;width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:#e7f2ec;color:#47816d;font-size:24px}
+.visual-map{margin:25px 0;padding:18px;background:#f1f7f3;border:1px solid #dfebe3;border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.visual-root{width:min(100%,560px);padding:13px 16px;border-radius:12px;background:#245e5a;color:#fff!important;text-align:center;font-weight:700}
+.visual-node{width:min(100%,560px);display:flex;align-items:center;gap:12px;padding:13px 15px;background:#fff;border:1px solid #dce9e1;border-radius:12px;color:#29484a!important;box-shadow:0 3px 10px #244b3b08}
+.visual-node-num{flex:0 0 28px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#e6f1e9;color:#2b6b59;font-weight:700}
+.visual-connector{color:#b18b4f;font-size:20px;line-height:14px}
+.slide-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:820px;margin:16px auto 8px}
+.slide-navigation button,.slide-dots button{border:1px solid #d5e3dc;background:#fff;color:#285b55;border-radius:10px;padding:11px 17px;font-weight:700}
+.slide-navigation button:disabled{opacity:.35;cursor:not-allowed}.slide-navigation span{font-size:12px;color:#6a807a}
+.slide-dots{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px auto}
+.slide-dots button{padding:6px 10px;font-size:11px}.slide-dots button.active{background:#28645b;color:#fff;border-color:#28645b}
+.slide-narration{background:#fff9ec;border-left:3px solid #bd9658;border-radius:8px;padding:14px;color:#526260!important;line-height:1.7}
+.slide-source{background:#f3f6f3!important;border:1px solid #e3eae4;border-radius:10px;padding:13px;color:#52635f!important}
+.slide-source p{color:#61716c!important}
+.audio-result{background:#f5f8f5!important;border:1px solid #e0e9e2!important;border-radius:13px!important;padding:15px!important;margin:12px 0}
+.audio-result h4{color:#234e4c!important}.audio-result a{display:inline-flex;margin-top:10px;padding:10px 14px;background:#28645b;color:#fff!important;border-radius:9px;text-decoration:none;font-weight:700}
+.audio-result audio{display:block;width:100%;margin-top:10px}
+.audio-warning{background:#fff8e9!important;color:#765e36!important}
+@media(max-width:700px){.workspace{display:flex;flex-direction:column}.workspace>.panel,.workspace>.preview,.workspace>.studio{width:100%}.panel{position:static}.slide-card.visual-slide-card{padding:20px!important}.slide-navigation button{padding:10px 12px}.visual-map{padding:12px}}
+
 </style>
 </head>
 <body>
