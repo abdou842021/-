@@ -16,6 +16,7 @@ jobs:
         run: |
           test -s index.html
           test -s app.js
+          test -s video-studio.js
           test -s ai-assistant.js
           test -s worker/index.js
           test -s worker/README.md
@@ -46,6 +47,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check video-studio.js
           node --check ai-assistant.js
           node --input-type=module --check < worker/index.js
           node --check edge-tts-service/server.js
