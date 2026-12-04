@@ -117,6 +117,7 @@ function cleanAction(value, context) {
       title: slide.title.slice(0, 160),
       bullets: slide.bullets.filter(x => typeof x === "string").slice(0, 6).map(x => x.slice(0, 400)),
       narration: String(slide.narration || "").slice(0, 1200),
+      visualType: ["concept", "process", "comparison", "timeline", "cycle", "hierarchy"].includes(slide.visualType) ? slide.visualType : "concept",
       sectionIndex: slide.sectionIndex,
       sourceQuote: slide.sourceQuote.trim().slice(0, 500)
     })).filter(slide => slide.bullets.length >= 2);
@@ -178,7 +179,7 @@ const outputSchema = {
               question: { type: "string" }, options: { type: "array", items: { type: "string" } }, answerIndex: { type: "integer" },
               explanation: { type: "string" }, sectionIndex: { type: "integer" }, sourceQuote: { type: "string" }
             }, required: ["question", "options", "answerIndex", "explanation", "sectionIndex", "sourceQuote"] } },
-            slides: { type: "array", items: { type: "object", additionalProperties: false, properties: { title: { type: "string" }, bullets: { type: "array", items: { type: "string" } }, narration: { type: "string" }, sectionIndex: { type: "integer" }, sourceQuote: { type: "string" } }, required: ["title", "bullets", "narration", "sectionIndex", "sourceQuote"] } },
+            slides: { type: "array", items: { type: "object", additionalProperties: false, properties: { title: { type: "string" }, bullets: { type: "array", items: { type: "string" } }, narration: { type: "string" }, visualType: { type: "string", enum: ["concept", "process", "comparison", "timeline", "cycle", "hierarchy"] }, sectionIndex: { type: "integer" }, sourceQuote: { type: "string" } }, required: ["title", "bullets", "narration", "visualType", "sectionIndex", "sourceQuote"] } },
             diagramType: { type: "string", enum: ["flowchart", "mindmap"] },
             mermaid: { type: "string" },
             sourceQuote: { type: "string" }
@@ -357,9 +358,9 @@ export default {
         "Do not claim to edit website source code or deploy the website.",
         "Only propose a supported action when the user explicitly requests that change.",
         "Every rewrite must preserve the source meaning and include an exact sourceQuote copied from its section. Every study-pack card and quiz question must have a valid sectionIndex and an exact sourceQuote copied from that section.",
-        "Only create a slide deck when explicitly requested. Create 4 to 12 slides with a logical teaching sequence, concise titles, 2 to 5 bullets, a short optional narration, and an exact sourceQuote with sectionIndex for each slide. Each quote must be copied from the indicated section.",
+        "Only create a slide deck when explicitly requested. Create 4 to 12 slides with a logical teaching sequence, concise titles, 2 to 5 short teaching points, and a natural spoken narration that explains the idea rather than reading the bullets. Choose one visualType for each slide based on the actual relationships in the source: concept (central idea with branches), process (ordered steps), comparison (two contrasting groups), timeline (chronological events), cycle (repeating stages), or hierarchy (levels/categories). Do not force a timeline or cycle if the source does not support it. Keep labels short enough to fit a visual scene. Every slide must include an exact sourceQuote copied from its indicated section and the zero-based sectionIndex.",
         "Only create a diagram when explicitly requested. Use Mermaid flowchart TD/LR or mindmap syntax. Keep labels concise and grounded in the source. Include a valid sectionIndex and an exact sourceQuote copied from that section.",
-        "Supported action types: set_design, rewrite_section, create_study_pack, create_diagram, create_slides.",
+        "Supported action types: set_design, rewrite_section, create_study_pack, create_diagram, create_slides. Visual slide patterns must be selected from the allowed visualType values and must reflect the lecture's actual structure.",
         "Return JSON matching the required response schema. Set action to null for ordinary discussion.",
         "Lecture context JSON: " + contextText
       ].join("\n");

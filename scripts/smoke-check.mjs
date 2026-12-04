@@ -2,7 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { strict as assert } from "node:assert";
 
 const required = [
-  "index.html", "app.js", "ai-assistant.js", "worker/index.js",
+  "index.html", "app.js", "ai-assistant.js", "worker/index.js", "video-studio.js",
   "edge-tts-service/server.js", "README.md", "worker/README.md"
 ];
 for (const file of required) {
@@ -14,6 +14,7 @@ const app = readFileSync("app.js", "utf8");
 const assistant = readFileSync("ai-assistant.js", "utf8");
 const worker = readFileSync("worker/index.js", "utf8");
 const relay = readFileSync("edge-tts-service/server.js", "utf8");
+const video = readFileSync("video-studio.js", "utf8");
 
 assert.ok(html.includes("LectureCraft"), "The main page must identify the product.");
 assert.ok(html.includes("app.js"), "The main page must load the application module.");
@@ -28,5 +29,7 @@ assert.ok(worker.includes("/audio"), "The Worker must expose the audio endpoint.
 assert.ok(worker.includes("ALLOWED_ORIGIN"), "The Worker must enforce an origin allowlist.");
 assert.ok(relay.includes("LECTURECRAFT_SHARED_SECRET"), "The audio relay must require its server-side shared secret.");
 assert.ok(relay.includes("rateLimited"), "The audio relay must retain request throttling.");
+assert.ok(worker.includes('"visualType"') || worker.includes("visualType:"), "AI slide output must include a visual scene type.");
+assert.ok(video.includes('type==="comparison"') && video.includes('type==="timeline"') && video.includes('type==="cycle"'), "Video scenes must support multiple educational layouts.");
 
 console.log("LectureCraft static smoke checks passed.");
