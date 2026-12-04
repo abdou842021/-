@@ -27,7 +27,7 @@ export function renderScriptVideoStudio(output, toast) {
       const response=await fetch(api+"/script-scenes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({script,language:$("scriptVideoLanguage").value}),signal:AbortSignal.timeout(90000)});
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!Array.isArray(data.scenes))throw new Error(data.error||"Could not create the storyboard.");
-      scenes=data.scenes.slice(0,24).map((s,i)=>({...s,id:i,media:null,candidates:[]}));
+      scenes=data.scenes.slice(0,24).map((s,i)=>({...s,id:i,media:null,candidates:[],imagePrompt:s.searchQuery||s.title}));
       status.textContent="Storyboard ready. Searching free stock media for each scene…";
       renderScenes();
       for(let i=0;i<scenes.length;i++){
@@ -57,6 +57,8 @@ export function renderScriptVideoStudio(output, toast) {
         <div class="script-scene-head"><span>SCENE ${i+1} · ${esc((s.visualType||"concept").toUpperCase())}</span><b>${esc(s.title)}</b></div>
         <p>${esc(s.narration)}</p>
         <small class="script-search">Media search: ${esc(s.searchQuery||s.title)}</small>
+        <label class="script-label">AI illustration description</label><input class="script-overlay-input" data-image-prompt="${i}" value="${esc(s.imagePrompt||s.searchQuery||s.title)}" maxlength="1800">
+        <button type="button" class="quiet" data-generate-image="${i}">Generate AI illustration · about $0.034</button>
         <div class="script-media-row">
           ${s.media? (s.media.type==="video"?'<video muted playsinline preload="metadata" src="'+esc(s.media.previewUrl||s.media.url)+'"></video>':'<img loading="lazy" src="'+esc(s.media.previewUrl||s.media.url)+'" alt="">'):'<div class="script-media-empty">No matching stock media yet. A generated graphic scene will be used.</div>'}
           <div class="script-media-info">${s.media?'<b>'+esc(s.media.provider)+' · '+esc(s.media.type)+'</b><small>'+esc(s.media.author||"Contributor")+'</small><a href="'+esc(s.media.pageUrl||"#")+'" target="_blank" rel="noopener">Source & license details</a>':'<b>Graphic fallback</b><small>Uses animated typography and shapes.</small>'}
@@ -67,10 +69,36 @@ export function renderScriptVideoStudio(output, toast) {
       </article>`).join("");
     list.querySelectorAll("[data-media-scene]").forEach(el=>el.addEventListener("change",()=>{const i=Number(el.dataset.mediaScene),n=Number(el.value);scenes[i].media=n<0?null:scenes[i].candidates[n];renderScenes();}));
     list.querySelectorAll("[data-overlay-scene]").forEach(el=>el.addEventListener("change",()=>{scenes[Number(el.dataset.overlayScene)].onScreenText=el.value;}));
+    list.querySelectorAll("[data-image-prompt]").forEach(el=>el.addEventListener("change",()=>{scenes[Number(el.dataset.imagePrompt)].imagePrompt=el.value;}));
+    list.querySelectorAll("[data-generate-image]").forEach(el=>el.addEventListener("click",()=>generateSceneImage(Number(el.dataset.generateImage),el)));
     list.querySelectorAll("[data-retry-media]").forEach(el=>el.addEventListener("click",async()=>{const i=Number(el.dataset.retryMedia);try{const r=await fetch(endpoint()+"/media-search?q="+encodeURIComponent(scenes[i].searchQuery||scenes[i].title)+"&type=video");const d=await r.json();scenes[i].candidates=d.results||[];scenes[i].media=scenes[i].candidates[0]||null;renderScenes();}catch(e){toast("Media search is temporarily unavailable.");}}));
   }
+  async function generateSceneImage(index,button){
+    const scene=scenes[index],api=endpoint();
+    if(!api){toast("Connect the Gemini Worker first.");return;}
+    const prompt=String(scene.imagePrompt||scene.searchQuery||scene.title||"").trim();
+    if(prompt.length<8){toast("Add a more detailed image description first.");return;}
+    button.disabled=true;button.textContent="Generating illustration…";
+    status.textContent="Generating an AI illustration for scene "+(index+1)+". This is an optional paid API request.";
+    try{
+      const response=await fetch(api+"/generate-image",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({prompt,title:scene.title,narration:scene.narration,aspectRatio:"16:9"}),
+        signal:AbortSignal.timeout(100000)
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.imageBase64)throw new Error(data.error||"Image generation failed.");
+      const media={type:"photo",url:"data:"+data.mimeType+";base64,"+data.imageBase64,previewUrl:"data:"+data.mimeType+";base64,"+data.imageBase64,provider:"AI generated",author:"Gemini",pageUrl:"",isGenerated:true};
+      scene.media=media;scene.candidates=[media,...scene.candidates.filter(item=>!item.isGenerated)].slice(0,8);
+      status.textContent="AI illustration created for scene "+(index+1)+". It will be included in the rendered video.";
+      renderScenes();
+    }catch(error){
+      status.textContent=error.message||"Could not generate the illustration.";
+      button.disabled=false;button.textContent="Generate AI illustration · about $0.034";
+    }
+  }
   function renderExport(){
-    exportHost.innerHTML='<div class="script-export-panel"><label>Voice<select id="scriptVideoVoice"><option value="en-US-AriaNeural">English US · Aria</option><option value="en-US-GuyNeural">English US · Guy</option><option value="en-GB-SoniaNeural">English UK · Sonia</option><option value="ar-SA-ZariyahNeural">Arabic · Zariyah</option><option value="ar-EG-SalmaNeural">Arabic · Salma</option></select></label><label>Aspect ratio<select id="scriptVideoRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><button class="primary" id="renderScriptVideo">Generate narrated video</button><p id="scriptRenderStatus" class="audio-progress">Selected media will be combined with scene narration and source credits.</p><div id="scriptRenderResult"></div></div>';
+    exportHost.innerHTML='<div class="script-export-panel"><label>Voice<select id="scriptVideoVoice"><option value="en-US-AriaNeural">English US · Aria</option><option value="en-US-GuyNeural">English US · Guy</option><option value="en-GB-SoniaNeural">English UK · Sonia</option><option value="ar-SA-ZariyahNeural">Arabic · Zariyah</option><option value="ar-EG-SalmaNeural">Arabic · Salma</option></select></label><label>Aspect ratio<select id="scriptVideoRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><button class="primary" id="renderScriptVideo">Generate narrated video</button><p class="audio-progress">AI images are generated only when you press a scene button. Gemini image generation has no free API tier; estimated cost is about $0.034 per 1K image, subject to provider pricing and billing.</p><p id="scriptRenderStatus" class="audio-progress">Selected media will be combined with scene narration and source credits.</p><div id="scriptRenderResult"></div></div>';
     $("scriptVideoVoice").value = $("scriptVideoLanguage").value === "ar" ? "ar-SA-ZariyahNeural" : "en-US-AriaNeural";
     $("renderScriptVideo").addEventListener("click",()=>renderVideo());
   }
