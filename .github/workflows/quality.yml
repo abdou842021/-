@@ -22,6 +22,7 @@ jobs:
         run: |
           node --check app.js
           node --check video-studio.js
+          node --check script-video-studio.js
           node --check ai-assistant.js
           node --check worker/index.js
           node --check edge-tts-service/server.js

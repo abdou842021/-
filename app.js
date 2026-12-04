@@ -1,4 +1,5 @@
 import { renderVideoStudio } from "./video-studio.js";
+import { renderScriptVideoStudio } from "./script-video-studio.js";
 const $ = (id) => document.getElementById(id);
 const state = { file: null, text: "", sections: [], title: "", pageCount: 0, fileName: "", docKey: "", notes: {}, review: {}, studyPack: null, diagram: null, slides: null, importId: 0 };
 const dictionary = {
@@ -176,6 +177,7 @@ function selectStudio(tool){
   if(tool==="focus")renderFocusReader();
   if(tool==="pack")renderStudyPack();
  if(tool==="slides")renderSlides();
+ if(tool==="scriptVideo")renderScriptVideoStudio(studioOutput,toast);
 }
 function answerQuestion(){
  const input=$("question"),target=$("answer");if(!input||!target)return;

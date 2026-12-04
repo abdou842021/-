@@ -222,6 +222,132 @@ export default {
     }
     if (request.method === "OPTIONS") return new Response(null, { headers });
 
+    if (url.pathname === "/script-scenes" && request.method === "POST") {
+      try {
+        const rawBody = await readLimitedBody(request, 24000);
+        const body = JSON.parse(rawBody);
+        const script = typeof body.script === "string" ? body.script.trim() : "";
+        const language = body.language === "ar" ? "Arabic" : "English";
+        if (script.length < 80 || script.length > 18000) {
+          return Response.json({ error: "The script must contain between 80 and 18,000 characters." }, { status: 400, headers });
+        }
+        if (!env.GEMINI_API_KEY) {
+          return Response.json({ error: "Missing GEMINI_API_KEY Worker secret." }, { status: 503, headers });
+        }
+        const model = /^[a-zA-Z0-9._-]+$/.test(env.GEMINI_MODEL || "") ? env.GEMINI_MODEL : "gemini-3.8-flash";
+        const sceneSchema = {
+          type: "object", additionalProperties: false,
+          properties: {
+            title: { type: "string" },
+            scenes: { type: "array", minItems: 3, maxItems: 18, items: {
+              type: "object", additionalProperties: false,
+              properties: {
+                title: { type: "string" },
+                narration: { type: "string" },
+                searchQuery: { type: "string" },
+                visualType: { type: "string", enum: ["footage", "photo", "diagram", "title"] },
+                onScreenText: { type: "string" }
+              },
+              required: ["title", "narration", "searchQuery", "visualType", "onScreenText"]
+            }}
+          },
+          required: ["title", "scenes"]
+        };
+        const prompt = [
+          "You are a professional educational documentary storyboard editor.",
+          "Transform the supplied script into 3 to 18 coherent scenes in the same order as the script.",
+          "Do not invent facts, examples, dates, names, statistics or claims that are not in the script.",
+          "Keep the complete spoken meaning. Divide narration into natural segments of at most 650 characters each.",
+          "Write narration in " + language + ".",
+          "For every scene provide a concise, concrete English searchQuery suitable for finding relevant stock footage or photographs. Search terms must describe the visible subject or action, not abstract concepts.",
+          "Choose footage for real-world actions/places/people, photo for static subjects, diagram for abstract processes, and title for section transitions.",
+          "onScreenText must be a short readable phrase, not a paragraph.",
+          "Return only JSON matching the schema.",
+          "SCRIPT:\n" + script
+        ].join("\n");
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.25, maxOutputTokens: 8192, responseMimeType: "application/json", responseJsonSchema: sceneSchema }
+          }),
+          signal: AbortSignal.timeout(70000)
+        });
+        if (!response.ok) return Response.json({ error: "Gemini could not analyze the script.", providerStatus: response.status }, { status: 502, headers });
+        const payload = await response.json();
+        const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
+        const parsed = JSON.parse(raw || "{}");
+        const scenes = Array.isArray(parsed.scenes) ? parsed.scenes.slice(0, 18).map(scene => ({
+          title: String(scene.title || "Scene").slice(0, 140),
+          narration: String(scene.narration || "").slice(0, 650),
+          searchQuery: String(scene.searchQuery || scene.title || "").slice(0, 120),
+          visualType: ["footage", "photo", "diagram", "title"].includes(scene.visualType) ? scene.visualType : "diagram",
+          onScreenText: String(scene.onScreenText || scene.title || "").slice(0, 140)
+        })).filter(scene => scene.narration.length >= 10) : [];
+        if (scenes.length < 3) return Response.json({ error: "The script did not produce enough usable scenes. Try a longer or clearer script." }, { status: 422, headers });
+        return Response.json({ title: String(parsed.title || "Script video").slice(0, 180), scenes, model }, { headers });
+      } catch (error) {
+        const timeout = error?.name === "TimeoutError";
+        return Response.json({ error: timeout ? "Script analysis timed out. Try a shorter script." : "The script could not be analyzed. Check the text and try again." }, { status: timeout ? 504 : 500, headers });
+      }
+    }
+
+    if (url.pathname === "/media-search" && request.method === "GET") {
+      const query = (url.searchParams.get("q") || "").trim().slice(0, 120);
+      const kind = url.searchParams.get("type") === "photo" ? "photo" : "video";
+      if (query.length < 2) return Response.json({ results: [] }, { headers });
+      const results = [];
+      try {
+        if (env.PEXELS_API_KEY) {
+          const path = kind === "video" ? "videos/search" : "search";
+          const pexelsUrl = "https://api.pexels.com/v1/" + path + "?query=" + encodeURIComponent(query) + "&per_page=6&orientation=landscape";
+          const res = await fetch(pexelsUrl, { headers: { Authorization: env.PEXELS_API_KEY }, signal: AbortSignal.timeout(18000) });
+          if (res.ok) {
+            const data = await res.json();
+            if (kind === "video") (data.videos || []).forEach(item => {
+              const files = (item.video_files || []).filter(file => file.link).sort((a,b) => Math.abs((a.width||1280)-1280)-Math.abs((b.width||1280)-1280));
+              if (files[0]) results.push({ provider:"Pexels",type:"video",url:files[0].link,previewUrl:item.image,pageUrl:item.url,author:item.user?.name||"Pexels contributor",license:"Pexels License" });
+            });
+            else (data.photos || []).forEach(item => results.push({ provider:"Pexels",type:"photo",url:item.src?.large2x||item.src?.large,previewUrl:item.src?.medium,pageUrl:item.url,author:item.photographer||"Pexels contributor",license:"Pexels License" }));
+          }
+        }
+        if (env.PIXABAY_API_KEY && results.length < 8) {
+          const path = kind === "video" ? "videos/" : "";
+          const pixUrl = "https://pixabay.com/api/" + path + "?key=" + encodeURIComponent(env.PIXABAY_API_KEY) + "&q=" + encodeURIComponent(query) + "&per_page=8&safesearch=true";
+          const res = await fetch(pixUrl, { signal: AbortSignal.timeout(18000) });
+          if (res.ok) {
+            const data = await res.json();
+            (data.hits || []).forEach(item => {
+              if (kind === "video") {
+                const file = item.videos?.medium?.url ? item.videos.medium : item.videos?.small;
+                if (file?.url) results.push({ provider:"Pixabay",type:"video",url:file.url,previewUrl:file.thumbnail||item.userImageURL,pageUrl:item.pageURL,author:item.user||"Pixabay contributor",license:"Pixabay Content License" });
+              } else if (item.largeImageURL || item.webformatURL) {
+                results.push({ provider:"Pixabay",type:"photo",url:item.largeImageURL||item.webformatURL,previewUrl:item.previewURL,pageUrl:item.pageURL,author:item.user||"Pixabay contributor",license:"Pixabay Content License" });
+              }
+            });
+          }
+        }
+        if (!results.length) {
+          const commonsUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(query + " filetype:" + (kind === "video" ? "video" : "bitmap")) + "&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1280&format=json&origin=*";
+          const res = await fetch(commonsUrl, { headers: { "User-Agent": "LectureCraft/1.0 educational-media-search" }, signal: AbortSignal.timeout(18000) });
+          if (res.ok) {
+            const data = await res.json();
+            Object.values(data.query?.pages || {}).forEach(page => {
+              const info = page.imageinfo?.[0], meta = info?.extmetadata || {};
+              if (info?.url && (kind === "video" ? String(info.mime||"").startsWith("video/") : String(info.mime||"").startsWith("image/"))) {
+                results.push({ provider:"Wikimedia Commons",type:kind,url:info.url,previewUrl:info.thumburl||info.url,pageUrl:"https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g,"_")),author:String(meta.Artist?.value||"Wikimedia contributor").replace(/<[^>]*>/g,"").slice(0,160),license:String(meta.LicenseShortName?.value||"See file page").slice(0,100) });
+              }
+            });
+          }
+        }
+      } catch {
+        // A missing or sleeping stock provider must not prevent graphic fallback scenes.
+      }
+      const unique = [...new Map(results.filter(item => item.url && item.pageUrl).map(item => [item.pageUrl,item])).values()].slice(0,10);
+      return Response.json({ results: unique, providers: { pexels: Boolean(env.PEXELS_API_KEY), pixabay: Boolean(env.PIXABAY_API_KEY), commons: true } }, { headers });
+    }
+
     if (url.pathname === "/audio" && request.method === "POST") {
       try {
         const rawBody = await readLimitedBody(request, 12000);

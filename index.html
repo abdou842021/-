@@ -157,6 +157,36 @@ body{background:#f4f7f4!important;color:#203b40!important}
 @media(max-width:700px){.workspace{display:flex;flex-direction:column}.workspace>.panel,.workspace>.preview,.workspace>.studio{width:100%}.panel{position:static}.slide-card.visual-slide-card{padding:20px!important}.slide-navigation button{padding:10px 12px}.visual-map{padding:12px}}
 
 @media(max-width:560px){.visual-map{grid-template-columns:1fr;gap:20px}.visual-root{grid-column:1}.visual-node{min-height:64px}.visual-slide-card{padding:20px!important}}
+
+.script-label{display:block;font-size:11px;font-weight:700;margin:16px 0 7px;color:#315b60}
+.script-text{display:block;width:100%;min-height:170px;resize:vertical;border:1px solid #dfe7e1;border-radius:11px;padding:13px;font:12px/1.7 "DM Sans",sans-serif;color:var(--ink);background:#fff}
+.script-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}
+.script-toolbar span{font-size:9px;color:#87948e;margin-right:auto}
+.script-toolbar select,.script-export-panel select{padding:9px;border:1px solid var(--line);border-radius:8px;background:white;font-size:10px;color:var(--ink)}
+.script-scene{border:1px solid #e5ebe5;border-radius:12px;padding:14px;margin:12px 0;background:#fff}
+.script-scene-head{display:flex;flex-direction:column;gap:5px}
+.script-scene-head span{font-size:8px;letter-spacing:1.4px;color:#a17a43;font-weight:700}
+.script-scene-head b{font:600 17px "Playfair Display",serif;color:#24434a}
+.script-scene>p{font:12px/1.7 Georgia,serif;color:#536560}
+.script-search{font-size:9px;color:#89958e}
+.script-media-row{display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:13px;margin:12px 0;align-items:start}
+.script-media-row img,.script-media-row video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#e8efea}
+.script-media-empty{aspect-ratio:16/9;border-radius:8px;background:#edf3ef;display:grid;place-items:center;text-align:center;padding:10px;font-size:10px;color:#71817d}
+.script-media-info{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.script-media-info b,.script-media-info small{font-size:10px;color:#526760}
+.script-media-info a,.script-credit a{font-size:9px;color:#47766d}
+.script-media-info select{max-width:100%;padding:7px;border:1px solid var(--line);border-radius:7px;font-size:9px;background:#fff}
+.script-media-info button{font-size:9px}
+.script-overlay-input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font-size:10px}
+.script-export-panel{border:1px solid #e1e9e2;border-radius:12px;padding:15px;margin-top:16px;background:#f8faf7;display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.script-export-panel label{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#526760}
+.script-export-panel .primary{width:auto;margin:0}
+.script-export-panel .audio-progress{flex-basis:100%}
+.script-final-video{display:block;width:100%;max-height:480px;background:#102d32;border-radius:10px;margin:14px 0}
+.script-download{display:inline-block;width:auto;text-decoration:none;margin:4px 0;padding:11px 16px}
+.script-credit{font-size:9px;color:#7b8983;margin:5px 0}
+@media(max-width:600px){.script-media-row{grid-template-columns:1fr}.script-media-row img,.script-media-row video{max-width:100%}.script-toolbar .primary{width:100%}.script-export-panel{align-items:stretch}.script-export-panel label,.script-export-panel .primary{width:100%}}
+
 </style>
 </head>
 <body>
@@ -200,6 +230,7 @@ body{background:#f4f7f4!important;color:#203b40!important}
 <button class="studio-tile" data-tool="focus"><span class="tile-icon">▣</span><b>Focus reader</b><small>Read with adjustable text and line focus</small></button>
 <button class="studio-tile" data-tool="pack"><span class="tile-icon">✧</span><b>AI study pack</b><small>Source-based summary, cards and quiz</small></button>
 <button class="studio-tile" data-tool="slides"><span class="tile-icon">▤</span><b>AI slide deck</b><small>Build teachable slides with source notes</small></button>
+ <button class="studio-tile" data-tool="scriptVideo"><span class="tile-icon">▶</span><b>Script to Video</b><small>Turn a pasted script into a narrated video with stock footage and animated scenes</small></button>
 </div>
 <div class="studio-output" id="studioOutput"><div class="output-kicker">SOURCE SEARCH</div><h3>Find evidence in your lecture</h3><p class="output-help">Search for words or concepts and inspect the matching passages. This tool retrieves source text; it does not generate an AI answer.</p><div class="ask-row"><input id="question" type="text" placeholder="Search for a term or concept in this lecture…"><button class="primary" id="askButton" style="width:auto;margin:0">Find passages</button></div><div id="answer" class="answer-area"></div></div>
 </section>
@@ -218,5 +249,5 @@ body{background:#f4f7f4!important;color:#203b40!important}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@9.5.1/dist/index.iife.js"></script>
-<script type="module" src="./app.js"></script><script type="module" src="./ai-assistant.js"></script>
+<script type="module" src="./script-video-studio.js"></script><script type="module" src="./app.js"></script><script type="module" src="./ai-assistant.js"></script>
 </body></html>

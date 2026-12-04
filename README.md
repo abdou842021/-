@@ -24,7 +24,8 @@ See [QUALITY_AUDIT.md](QUALITY_AUDIT.md) for the adversarial review, known limit
 - AI answers can include short, exact source quotations that the Worker verifies against the selected lecture excerpts before displaying them.
 - AI-generated Mermaid flowcharts and mind maps, rendered with strict security settings and downloadable as SVG or Mermaid source.
 - AI-generated teaching slide decks with source quotations and model-selected visual structures (concept maps, processes, comparisons, timelines, cycles, and hierarchies); print-to-PDF and standalone HTML export.
-- Narrated educational video generation from approved slide decks, with a different animated scene layout per slide and synchronized voice audio. Video rendering runs locally in the browser and exports WebM where supported.
+- Narrated educational video generation from approved slide decks, with different animated scene layouts and synchronized voice audio.
+- Script to Video Studio: paste an English or Arabic script, ask Gemini to split it into a storyboard, search stock footage and photos through optional Pexels/Pixabay APIs plus Wikimedia Commons fallback, choose visuals per scene, generate narration per scene, and render a locally recorded WebM with media credits.
 - Downloadable Markdown study packs containing the AI summary, key points, flashcards and quiz.
 - Every AI action is presented as a proposal; the user must approve it before it changes the current document.
 - Browser text-to-speech playback.
@@ -57,7 +58,7 @@ Never put an API key in index.html, app.js, ai-assistant.js, GitHub, or browser 
 - Mermaid diagrams can be downloaded as SVG or source; embedding them directly inside Word/PDF exports is not implemented yet.
 - Notes and review progress are stored locally in this browser and do not sync between devices.
 - The Listen tool uses device speech synthesis for playback only. Lecture to Audio tries the optional Edge TTS relay, then Gemini TTS, and normalizes both formats into WAV. Edge TTS depends on Microsoft's online speech service and an optional free Render relay; it is not an official unlimited SLA. Gemini remains quota-limited.
-- Video Studio currently exports browser-recorded WebM, not MP4. It depends on a modern browser with MediaRecorder, Canvas capture, and available memory; long videos may need to be split into shorter lessons. Direct PowerPoint (.pptx) export is not implemented.
+- Both video tools currently export browser-recorded WebM, not MP4. They depend on a modern browser with MediaRecorder, Canvas capture, cross-origin media access and available memory; long videos may need to be split into shorter lessons. Stock-media availability depends on provider keys, API quotas, licenses and CORS. Wikimedia Commons is the no-key fallback; Pixabay requires `PIXABAY_API_KEY`; Pexels is optional and requires `PEXELS_API_KEY` (new key issuance may be paused). Always review individual media licenses and credits before publishing.
 - A public Worker URL can be called by other people. Configure an allowed origin and Cloudflare rate limiting / abuse protection before sharing it widely; CORS alone is not authentication.
 
 ## Run locally
@@ -73,6 +74,7 @@ LectureCraft is deployed as a Render Static Site at `https://lecturecraft-web.on
 - index.html: interface, layout and styles.
 - app.js: file extraction, editable document model, local study tools, diagram rendering and exports.
 - video-studio.js: animated scene composition and narrated WebM export.
+- script-video-studio.js: script analysis UI, stock media search, scene selection, narration and WebM composition.
 - ai-assistant.js: chat interface, context selection and explicit action approval.
 - worker/index.js: Gemini API integration, structured output validation and action filtering.
 - worker/README.md: AI setup, privacy and troubleshooting.
