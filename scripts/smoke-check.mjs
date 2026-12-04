@@ -2,7 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { strict as assert } from "node:assert";
 
 const required = [
-  "index.html", "app.js", "ai-assistant.js", "worker/index.js", "video-studio.js",
+  "index.html", "app.js", "ai-assistant.js", "worker/index.js", "video-studio.js", "script-video-studio.js",
   "edge-tts-service/server.js", "README.md", "worker/README.md"
 ];
 for (const file of required) {
@@ -15,6 +15,7 @@ const assistant = readFileSync("ai-assistant.js", "utf8");
 const worker = readFileSync("worker/index.js", "utf8");
 const relay = readFileSync("edge-tts-service/server.js", "utf8");
 const video = readFileSync("video-studio.js", "utf8");
+const scriptVideo = readFileSync("script-video-studio.js", "utf8");
 
 assert.ok(html.includes("LectureCraft"), "The main page must identify the product.");
 assert.ok(html.includes("app.js"), "The main page must load the application module.");
@@ -33,3 +34,8 @@ assert.ok(worker.includes('"visualType"') || worker.includes("visualType:"), "AI
 assert.ok(video.includes('type==="comparison"') && video.includes('type==="timeline"') && video.includes('type==="cycle"'), "Video scenes must support multiple educational layouts.");
 
 console.log("LectureCraft static smoke checks passed.");
+
+assert.ok(html.includes("data-tool=\"scriptVideo\""), "Script to Video must appear in the studio.");
+assert.ok(app.includes("renderScriptVideoStudio"), "The app must connect the Script to Video module.");
+assert.ok(worker.includes("/script-scenes") && worker.includes("/media-search"), "The Worker must expose storyboard and media search endpoints.");
+assert.ok(scriptVideo.includes("MediaRecorder") && scriptVideo.includes("/audio"), "Script video export must combine browser recording and narration.");
