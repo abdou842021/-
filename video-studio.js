@@ -109,12 +109,13 @@ export async function renderVideoStudio(deck, sections, output, toast) {
         recorder.onstop = resolve;
         recorder.onerror = () => reject(new Error("The browser video recorder failed."));
       });
-      recorder.start(1000);
       let totalSeconds = 0;
+      drawScene(ctx, canvas, deck.title, slides[0], 0, slides.length, 0);
       for (let i = 0; i < slides.length; i++) {
         const slide = slides[i];
         const narration = String(slide.narration || [slide.title, ...(slide.bullets || [])].join(". ")).trim().slice(0, 3000);
         if (narration.length < 2) continue;
+        if (recorder.state === "recording") recorder.pause();
         progress.textContent = "Generating narration " + (i + 1) + " of " + slides.length + "…";
         let response = await fetch(endpoint + "/audio", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -129,6 +130,8 @@ export async function renderVideoStudio(deck, sections, output, toast) {
         source.buffer = audioBuffer; source.connect(destination);
         const startAt = audioContext.currentTime + 0.08;
         const duration = audioBuffer.duration;
+        if (recorder.state === "inactive") recorder.start(1000);
+        else if (recorder.state === "paused") recorder.resume();
         const startedAt = performance.now();
         source.start(startAt);
         await new Promise(resolve => {
