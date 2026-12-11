@@ -222,13 +222,13 @@ async function animateScene(ctx,canvas,scene,visual,duration,index,total,start,a
 function getSceneLayoutContent(scene){
   const title=String(scene?.onScreenText||scene?.title||"").trim();
   const narration=String(scene?.narration||"").trim();
-  const sentences=narration.split(/(?<=[.!?؟])\\s+|[؛;]+|\\n+/).map(x=>x.trim()).filter(Boolean);
+  const sentences=narration.split(/(?<=[.!?؟])\s+|[؛;]+|\n+/).map(x=>x.trim()).filter(Boolean);
   const distinct=sentences.filter(x=>x.toLowerCase()!==title.toLowerCase());
   const first=distinct[0]||sentences[0]||"";
   const second=distinct[1]||"";
   const comparisonText=[title,narration].join(" ");
-  const compared=comparisonText.match(/(.{2,70}?)\\s+(?:vs\\.?|versus|compared with|compared to|مقابل|بينما)\\s+(.{2,70}?)(?:[.!?؟،;]|$)/i);
-  const clauses=first.split(/\\s+(?:while|whereas|but|and|بينما|لكن|و)\\s+/i).map(x=>x.trim()).filter(Boolean);
+  const compared=comparisonText.match(/(.{2,70}?)\s+(?:vs\.?|versus|compared with|compared to|مقابل|بينما)\s+(.{2,70}?)(?:[.!?؟،;]|$)/i);
+  const clauses=first.split(/\s+(?:while|whereas|but|and|بينما|لكن|و)\s+/i).map(x=>x.trim()).filter(Boolean);
   const left=(compared?.[1]||clauses[0]||sentences[0]||title).trim();
   const right=(compared?.[2]||clauses[1]||second||"Key difference").trim();
   const answer=(first&&first.toLowerCase()!==title.toLowerCase()?first:second)||"Review the explanation in the narration.";
@@ -251,7 +251,7 @@ function drawMediaLayoutOverlay(ctx,w,h,scene,p){
   const ease=v=>{const t=clamp(v);return 1-Math.pow(1-t,3);};
   const appear=ease((p-.08)/.36);
   const x=w*.055,y=h*.43,bw=w*.89,bh=h*.43;
-  const rtl=/[\\u0600-\\u06FF]/.test([data.title,data.definition,data.answer].join(" "));
+  const rtl=/[\u0600-\u06FF]/.test([data.title,data.definition,data.answer].join(" "));
   ctx.save();
   ctx.globalAlpha=.96*appear;
   ctx.fillStyle="rgba(13,30,35,.92)";ctx.fillRect(x,y,bw,bh);
