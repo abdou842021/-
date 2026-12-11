@@ -223,7 +223,7 @@ function drawGraphic(ctx,w,h,scene,p){
   }
   if(layout==="comparison"){
     ctx.fillStyle=cream;ctx.fillRect(0,0,w,h);const gap=w*.045,cw=(w*.84-gap)/2,y=h*.25,ch=h*.43,left=w*.08;
-    const parts=title.split(/\\s+(?:vs\\.?|versus)\\s+/i),labels=[parts[0]||subtitle,parts[1]||"Compare the key idea"];
+    const parts=title.split(/\s+(?:vs\.?|versus)\s+/i),labels=[parts[0]||subtitle,parts[1]||"Compare the key idea"];
     [[left,blue,labels[0]],[left+cw+gap,pink,labels[1]]].forEach(([x,color,label])=>{ctx.fillStyle=color;ctx.fillRect(x,y,cw,ch);ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.strokeRect(x,y,cw,ch);ctx.fillStyle=ink;ctx.font="bold "+Math.max(22,w*.042)+"px Arial";wrap(ctx,label,x+w*.025,y+ch*.43,cw-w*.05,Math.max(28,w*.05),4);});
     ctx.fillStyle=burgundy;ctx.font="bold "+Math.max(18,w*.035)+"px Arial";ctx.textAlign="center";ctx.fillText("VS",w/2,h*.79);ctx.textAlign="start";return;
   }
