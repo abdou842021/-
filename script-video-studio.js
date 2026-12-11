@@ -1,3 +1,4 @@
+import { inspectVideoScenes } from "./video-quality.js";
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const endpoint = () => (sessionStorage.getItem("lecturecraft-ai-endpoint") || "").replace(/\/+$/, "");
@@ -98,13 +99,27 @@ export function renderScriptVideoStudio(output, toast) {
     }
   }
   function renderExport(){
-    exportHost.innerHTML='<div class="script-export-panel"><label>Voice<select id="scriptVideoVoice"><option value="en-US-AriaNeural">English US · Aria</option><option value="en-US-GuyNeural">English US · Guy</option><option value="en-GB-SoniaNeural">English UK · Sonia</option><option value="ar-SA-ZariyahNeural">Arabic · Zariyah</option><option value="ar-EG-SalmaNeural">Arabic · Salma</option></select></label><label>Aspect ratio<select id="scriptVideoRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><button class="primary" id="renderScriptVideo">Generate narrated video</button><p class="audio-progress">AI images are generated only when you press a scene button. Gemini image generation has no free API tier; estimated cost is about $0.034 per 1K image, subject to provider pricing and billing.</p><p id="scriptRenderStatus" class="audio-progress">Selected media will be combined with scene narration and source credits.</p><div id="scriptRenderResult"></div></div>';
+    exportHost.innerHTML='<div class="script-export-panel"><label>Voice<select id="scriptVideoVoice"><option value="en-US-AriaNeural">English US · Aria</option><option value="en-US-GuyNeural">English US · Guy</option><option value="en-GB-SoniaNeural">English UK · Sonia</option><option value="ar-SA-ZariyahNeural">Arabic · Zariyah</option><option value="ar-EG-SalmaNeural">Arabic · Salma</option></select></label><label>Aspect ratio<select id="scriptVideoRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><button type="button" class="quiet" id="checkScriptVideoQuality">Check scene quality</button><div id="scriptVideoQuality" class="studio-note" aria-live="polite"></div><button class="primary" id="renderScriptVideo">Generate narrated video</button><p class="audio-progress">AI images are generated only when you press a scene button. Gemini image generation has no free API tier; estimated cost is about $0.034 per 1K image, subject to provider pricing and billing.</p><p id="scriptRenderStatus" class="audio-progress">Selected media will be combined with scene narration and source credits.</p><div id="scriptRenderResult"></div></div>';
     $("scriptVideoVoice").value = $("scriptVideoLanguage").value === "ar" ? "ar-SA-ZariyahNeural" : "en-US-AriaNeural";
+    $("checkScriptVideoQuality").addEventListener("click",()=>renderQualityReport(inspectVideoScenes(scenes)));
+    renderQualityReport(inspectVideoScenes(scenes));
     $("renderScriptVideo").addEventListener("click",()=>renderVideo());
+  }
+  function renderQualityReport(report){
+    const host=$("scriptVideoQuality");
+    if(!host)return;
+    const errors=report.errors.map(item=>"<li>"+esc(item)+"</li>").join("");
+    const warnings=report.warnings.map(item=>"<li>"+esc(item)+"</li>").join("");
+    host.innerHTML="<b>Pre-export review · "+report.sceneCount+" scenes</b><p>"+report.wordCount+" spoken words · estimated narration "+report.estimatedNarrationSeconds+" seconds</p>"+
+      (errors?"<p><b>Must fix</b></p><ul>"+errors+"</ul>":"<p>No blocking scene errors found.</p>")+
+      (warnings?"<p><b>Review these points</b></p><ul>"+warnings+"</ul>":"<p>No additional warnings.</p>");
   }
   async function renderVideo(){
     const button=$("renderScriptVideo"),progress=$("scriptRenderStatus"),result=$("scriptRenderResult"),api=endpoint();
     if(button.disabled)return;
+    const quality=inspectVideoScenes(scenes);
+    renderQualityReport(quality);
+    if(quality.errors.length){progress.textContent="Fix the blocking scene issues shown in the quality review before exporting.";return;}
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){progress.textContent="Your browser does not support video recording. Try an updated Chrome browser.";return;}
     button.disabled=true;result.innerHTML="";
     let audioContext,stream,recorder;
