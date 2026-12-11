@@ -24,6 +24,16 @@ export function inspectVideoScenes(input) {
       warnings.push("Scene " + number + " has an unsupported visual layout; the editor will use Editorial.");
     }
 
+    if (layout === "comparison" && !/(?:\\bvs\\.?\\b|\\bversus\\b|compared with|compared to|مقابل|بينما)/i.test(title + " " + narration)) {
+      warnings.push("Scene " + number + " comparison uses narration-derived sides; review that the two sides are genuinely comparable.");
+    }
+    if (layout === "quiz" && !/[?؟]$/.test(title)) {
+      warnings.push("Scene " + number + " quiz question is generated from its title; review the question and revealed explanation.");
+    }
+    if (layout === "mindmap" && narration.split(/(?<=[.!?؟])\\s+|[؛;]+/).filter(Boolean).length < 2) {
+      warnings.push("Scene " + number + " mind map has limited source points; add more distinct ideas for useful branches.");
+    }
+
     if (!title) errors.push("Scene " + number + " has no title.");
     if (narration.length < 10) errors.push("Scene " + number + " needs a meaningful narration segment.");
     if (narration.length > 650) warnings.push("Scene " + number + " narration exceeds the storyboard's 650-character target.");
