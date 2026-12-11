@@ -18,6 +18,11 @@ export function inspectVideoScenes(input) {
     const narration = String(scene?.narration || "").trim();
     const overlay = String(scene?.onScreenText || "").trim();
     const media = scene?.media;
+    const layout = String(scene?.layout || "editorial");
+
+    if (!["editorial", "flashcard", "comparison", "quiz", "mindmap"].includes(layout)) {
+      warnings.push("Scene " + number + " has an unsupported visual layout; the editor will use Editorial.");
+    }
 
     if (!title) errors.push("Scene " + number + " has no title.");
     if (narration.length < 10) errors.push("Scene " + number + " needs a meaningful narration segment.");
