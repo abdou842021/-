@@ -105,3 +105,17 @@ The first integration increment is now committed:
 - Source-level review confirms the draft save/restore paths include the new layout field.
 - No browser render, automated test suite, production deployment, or MP4 export test has been run from this integration session. Do not describe these changes as fully runtime-tested.
 - Existing media-backed scenes continue to display their selected media; the new layout templates are used by the current graphic fallback path when no media is selected.
+
+
+## Motion-layout upgrade
+
+- Reworked the original five Canvas layouts so their information elements reveal progressively over each scene: vocabulary cards rise and reveal their term, comparison panels enter in sequence, quiz prompts and answer areas appear in separate beats, mind-map branches draw outward, and editorial elements reveal with a progress accent.
+- Added a compact layout-specific overlay for scenes that use stock photos or footage. The selected layout therefore remains meaningful even when a media asset is present; it is no longer limited to the no-media graphic fallback.
+- Added a pre-export warning when a scene contains an unsupported layout value.
+- The motion is driven by the scene's normalized progress and does not add another API dependency or copy third-party assets.
+
+## Verification status after motion-layout upgrade
+
+- GitHub accepted the updates to `script-video-studio.js` and `video-quality.js` on the working branch.
+- Source-level inspection confirmed the new overlay is called only when a loaded media visual is present, while the existing graphic fallback continues to use the selected layout.
+- No browser playback, Arabic typography rendering, mobile-device performance, audio synchronization, or end-to-end WebM export test has been run. These remain required before merging to `main`.
