@@ -119,3 +119,10 @@ The first integration increment is now committed:
 - GitHub accepted the updates to `script-video-studio.js` and `video-quality.js` on the working branch.
 - Source-level inspection confirmed the new overlay is called only when a loaded media visual is present, while the existing graphic fallback continues to use the selected layout.
 - No browser playback, Arabic typography rendering, mobile-device performance, audio synchronization, or end-to-end WebM export test has been run. These remain required before merging to `main`.
+
+
+## Rendering correction
+
+- Fixed a visual composition defect found during source review: media-backed scenes were drawing the new layout overlay and then drawing the legacy generic title/caption on top of it, causing duplicate and competing text.
+- Media-backed scenes now use the selected layout overlay without the extra generic caption. Graphic-only scenes keep their own template typography and no longer receive a second generic title layer.
+- This is a source-level correction. It still requires browser playback checks across all five layouts and aspect ratios before merge.
