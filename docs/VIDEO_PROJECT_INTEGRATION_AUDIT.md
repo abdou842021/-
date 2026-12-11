@@ -135,3 +135,21 @@ The first integration increment is now committed:
 - Rebuilt media-backed and graphic-only layout rendering around the same layout-specific content model, so selecting stock media no longer changes the educational meaning of the selected layout.
 - Added quality-review warnings when a comparison must infer its two sides, a quiz question is generated from a title, or a mind map has too few source points.
 - Source-level review only: this change has not yet been exercised in a browser, with Arabic fonts on-device, or through a completed video export. Review inferred content before publishing.
+
+
+## Resumable production and cancellation increment
+
+The working branch now applies additional workflow ideas from Showrunner, LectureForge, and EduMotion without importing their application stacks:
+
+- Added `video-production-cache.js`, a browser-local IndexedDB cache keyed by narration text, voice, and speaking style. It retains at most 80 audio segments, ignores oversized segments, and expires entries older than 90 days.
+- Integrated the cache into both the slide-deck video renderer and Script to Video. When a render is retried, matching narration segments are reused rather than requested from the TTS providers again.
+- Added explicit cancellation controls and progress indicators to both video studios. Cancellation stops the active audio source, recorder, and media tracks; completed narration segments remain available for a later retry.
+- Added abort-aware storyboard generation and media search to Script to Video.
+- Kept the existing Edge TTS → Gemini TTS provider fallback, existing scene layouts, source-credit display, and browser WebM rendering path. No second renderer or paid dependency was introduced.
+
+### Boundaries and verification
+
+- The cache is local to one browser profile/device. It is not cloud persistence, does not preserve an in-progress MediaRecorder stream, and does not resume video frames mid-file. A retry rebuilds the video while reusing completed audio segments.
+- If IndexedDB is unavailable, full rendering continues without caching.
+- No MP4 claim is made. Server-side rendering, frame-level resume, and a true cross-device job queue remain separate future work.
+- Source changes have been reviewed through GitHub file reads. Browser interaction, actual TTS calls, IndexedDB quota behavior, cancellation under slow network conditions, and end-to-end WebM playback still require runtime tests.
