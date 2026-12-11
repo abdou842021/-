@@ -2,7 +2,7 @@ name: LectureCraft quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, video-studio-integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -23,6 +23,7 @@ jobs:
           node --check app.js
           node --check video-studio.js
           node --check script-video-studio.js
+          node --check video-production-cache.js
           node --check ai-assistant.js
           node --check worker/index.js
           node --check edge-tts-service/server.js
