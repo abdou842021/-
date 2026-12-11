@@ -88,3 +88,20 @@ This document records a source review, not a claim that the external projects we
 - Exercised the scene-quality rules against a valid storyboard and an incomplete storyboard; the valid case passed and the incomplete case returned blocking errors.
 - Checked URL allow-list behavior for saved media references.
 - Full browser interaction, actual audio synthesis, and video rendering have not been run in this environment. No claim of end-to-end rendering success is made.
+
+
+## Implemented on `video-studio-integration`
+
+The first integration increment is now committed:
+- Added `video-quality.js` for pre-export storyboard checks (minimum scene count, required titles/narration, long overlays, and missing media attribution metadata).
+- Integrated the report into Script to Video Studio and block export only for core storyboard errors.
+- Added original editable graphic layouts: editorial, vocabulary flashcard, two-column comparison, quiz card, and mini mind map. These are newly authored for LectureCraft and are not copied from Locomotion or other repositories.
+- Persisted the chosen layout in the user's local storyboard draft through `video-drafts.js`.
+- Corrected the comparison-layout separator expression after reviewing the committed file.
+
+## Verification status
+
+- GitHub confirms the new files and updates exist on branch `video-studio-integration`.
+- Source-level review confirms the draft save/restore paths include the new layout field.
+- No browser render, automated test suite, production deployment, or MP4 export test has been run from this integration session. Do not describe these changes as fully runtime-tested.
+- Existing media-backed scenes continue to display their selected media; the new layout templates are used by the current graphic fallback path when no media is selected.
