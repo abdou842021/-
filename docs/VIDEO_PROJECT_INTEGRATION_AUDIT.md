@@ -153,3 +153,25 @@ The working branch now applies additional workflow ideas from Showrunner, Lectur
 - If IndexedDB is unavailable, full rendering continues without caching.
 - No MP4 claim is made. Server-side rendering, frame-level resume, and a true cross-device job queue remain separate future work.
 - Source changes have been reviewed through GitHub file reads. Browser interaction, actual TTS calls, IndexedDB quota behavior, cancellation under slow network conditions, and end-to-end WebM playback still require runtime tests.
+
+
+## Consolidated source-to-project decision
+
+| Reviewed source | Useful idea | LectureCraft status | Decision |
+|---|---|---|---|
+| EduVision AI | Break a lesson into teachable scenes; keep a visual fallback when media is unavailable. | Already present in the Worker storyboard prompt, per-scene media search, and original graphic fallback. | Retain and refine; do not import its Flask/Manim execution model. |
+| Remotion Video Creation | Treat scenes as ordered timed units and keep preview/export based on one scene description. | The two existing video studios already render ordered scenes; each scene's visual duration follows its decoded narration audio. | Keep the browser-native implementation. Do not add the separate Next.js/Remotion app or its licensing/dependency burden. |
+| Showrunner | Provider fallback, explicit production stages, progress, cancellation, and resumable checkpoints. | Edge TTS → Gemini TTS fallback already exists. Progress was present as status text; cancellation and bounded local audio checkpoints are now added to both video studios. | Adopt the workflow patterns; do not import the Python pipeline or add an unnecessary second renderer. |
+| Locomotion | Reusable motion patterns and distinct visual layouts for different teaching purposes. | Five original animated layouts already exist: editorial, vocabulary flashcard, comparison, quiz, and mind map. | Continue creating original educational layouts; do not copy unlicensed templates, fonts, or media. |
+| LectureForge | Match animation duration to narration, recover from interrupted production, and inspect scene quality. | Audio-duration-driven animation and pre-export scene checks already exist. Cached narration lets retries avoid repeating completed TTS requests. | Adopt recovery and QA improvements; do not execute generated Manim/Python code on the public service. |
+| EduMotion AI | Separate planning, narration, media, rendering, synchronization, and QA into observable stages. | These stages are represented by the existing Worker, media search, TTS, two renderers, progress UI, and quality review. | Keep the lightweight staged workflow; do not add LangGraph/MCP servers or machine-specific Python dependencies. |
+
+### What is intentionally not being added
+
+- A second editor or duplicate scene/storyboard model.
+- A mandatory Remotion, Manim, LangGraph, Flask, or paid rendering stack.
+- Unlicensed code, templates, fonts, stock media, or other assets.
+- A public endpoint that executes AI-generated source code.
+- A claim of MP4 output, cloud rendering, or full job resumption while the current implementation still records WebM in the browser.
+
+The aim is to absorb the strongest compatible ideas from all six sources while keeping LectureCraft's current architecture, free-tier constraints, existing tools, and user-approved workflow intact.
