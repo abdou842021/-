@@ -70,7 +70,7 @@ export function renderScriptVideoStudio(output, toast) {
           }
           scenes[i].candidates=media.slice(0,8);
           scenes[i].media=scenes[i].candidates[0]||null;
-        }catch(error){scenes[i].searchError=error.message;}
+        }catch(error){if(error?.name==="AbortError")throw error;scenes[i].searchError=error.message;}
         renderScenes();
       }
       status.textContent="Scene plan ready. Review the selected visuals, change any scene, then create your video.";
