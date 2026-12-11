@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 
 const required = [
   "index.html", "app.js", "ai-assistant.js", "worker/index.js", "video-studio.js", "script-video-studio.js",
-  "edge-tts-service/server.js", "README.md", "worker/README.md"
+  "edge-tts-service/server.js", "video-production-cache.js", "README.md", "worker/README.md"
 ];
 for (const file of required) {
   assert.ok(existsSync(file), `Missing required project file: ${file}`);
@@ -16,6 +16,7 @@ const worker = readFileSync("worker/index.js", "utf8");
 const relay = readFileSync("edge-tts-service/server.js", "utf8");
 const video = readFileSync("video-studio.js", "utf8");
 const scriptVideo = readFileSync("script-video-studio.js", "utf8");
+const productionCache = readFileSync("video-production-cache.js", "utf8");
 
 assert.ok(html.includes("LectureCraft"), "The main page must identify the product.");
 assert.ok(html.includes("app.js"), "The main page must load the application module.");
@@ -39,3 +40,10 @@ assert.ok(html.includes("data-tool=\"scriptVideo\""), "Script to Video must appe
 assert.ok(app.includes("renderScriptVideoStudio"), "The app must connect the Script to Video module.");
 assert.ok(worker.includes("/script-scenes") && worker.includes("/media-search"), "The Worker must expose storyboard and media search endpoints.");
 assert.ok(scriptVideo.includes("MediaRecorder") && scriptVideo.includes("/audio"), "Script video export must combine browser recording and narration.");
+
+assert.ok(productionCache.includes("indexedDB.open") && productionCache.includes("MAX_CACHE_ENTRIES"), "Narration checkpoints must use bounded browser-local IndexedDB storage.");
+assert.ok(scriptVideo.includes("getCachedAudioSegment") && scriptVideo.includes("saveCachedAudioSegment"), "Script video export must reuse completed narration segments.");
+assert.ok(video.includes("getCachedAudioSegment") && video.includes("saveCachedAudioSegment"), "Slide video export must reuse completed narration segments.");
+assert.ok(scriptVideo.includes("cancelScriptVideo") && scriptVideo.includes("AbortController"), "Script video production must be cancellable.");
+assert.ok(video.includes("cancelLectureVideo") && video.includes("AbortController"), "Slide video production must be cancellable.");
+assert.ok(scriptVideo.includes("scriptRenderProgress") && video.includes("videoRenderProgress"), "Both video studios must expose production progress.");
