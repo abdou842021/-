@@ -1,7 +1,7 @@
 name: Validate static app
 on:
   push:
-    branches: [main]
+    branches: [main, video-studio-integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,6 +18,7 @@ jobs:
           test -s app.js
           test -s video-studio.js
           test -s script-video-studio.js
+          test -s video-production-cache.js
           test -s ai-assistant.js
           test -s worker/index.js
           test -s worker/README.md
@@ -33,6 +34,10 @@ jobs:
           grep -q 'id="aiLanguage"' index.html
           grep -q 'data-tool="slides"' index.html
           grep -q 'data-tool="scriptVideo"' index.html
+          grep -q "getCachedAudioSegment" script-video-studio.js
+          grep -q "getCachedAudioSegment" video-studio.js
+          grep -q "cancelScriptVideo" script-video-studio.js
+          grep -q "cancelLectureVideo" video-studio.js
           grep -q 'url.pathname === "/script-scenes"' worker/index.js
           grep -q 'url.pathname === "/media-search"' worker/index.js
           grep -q 'data-tool="audio"' index.html
