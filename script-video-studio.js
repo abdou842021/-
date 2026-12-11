@@ -202,11 +202,18 @@ async function animateScene(ctx,canvas,scene,visual,duration,index,total,start,a
       if(media){const sw=media.videoWidth||media.naturalWidth,sh=media.videoHeight||media.naturalHeight;if(sw&&sh){const scale=Math.max(w/sw,h/sh)*(1+p*.045),dw=sw*scale,dh=sh*scale;ctx.drawImage(media,(w-dw)/2,(h-dh)/2,dw,dh);}}
       else drawGraphic(ctx,w,h,scene,p);
       const gradient=ctx.createLinearGradient(0,h*.35,0,h);gradient.addColorStop(0,"rgba(8,22,28,.08)");gradient.addColorStop(1,"rgba(8,22,28,.92)");ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
-      if(media)drawMediaLayoutOverlay(ctx,w,h,scene,p);
-      ctx.fillStyle="#d7b77b";ctx.font="bold "+Math.max(13,w*.018)+"px Arial";ctx.fillText("LECTURECRAFT  ·  "+(index+1)+"/"+total,w*.055,h*.08);
-      ctx.fillStyle="#fff";ctx.font="bold "+Math.max(25,w*.045)+"px Arial";wrap(ctx,scene.onScreenText||scene.title,w*.06,h*.72,w*.86,Math.max(30,w*.052),3);
-      ctx.fillStyle="#e1e8e4";ctx.font=Math.max(13,w*.018)+"px Arial";wrap(ctx,scene.title,w*.06,h*.9,w*.8,Math.max(18,w*.024),1);
-      if(scene.media?.provider){ctx.fillStyle="rgba(255,255,255,.78)";ctx.font=Math.max(10,w*.012)+"px Arial";ctx.fillText("Visual: "+scene.media.provider+" · "+(scene.media.author||"Contributor"),w*.06,h*.96);}
+      if(media){
+        drawMediaLayoutOverlay(ctx,w,h,scene,p);
+      }else{
+        // The graphic templates already render their own title and supporting text.
+        // Do not paint the generic caption a second time over the template.
+        ctx.fillStyle="#d7b77b";ctx.font="bold "+Math.max(13,w*.018)+"px Arial";
+        ctx.fillText("LECTURECRAFT  ·  "+(index+1)+"/"+total,w*.055,h*.08);
+      }
+      if(scene.media?.provider){
+        ctx.fillStyle="rgba(255,255,255,.78)";ctx.font=Math.max(10,w*.012)+"px Arial";
+        ctx.fillText("Visual: "+scene.media.provider+" · "+(scene.media.author||"Contributor"),w*.06,h*.96);
+      }
       if(performance.now()<end)requestAnimationFrame(frame);else resolve();
     };frame();
   });
