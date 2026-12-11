@@ -1,9 +1,11 @@
 import { inspectVideoScenes } from "./video-quality.js";
 import { loadVideoDraft, saveVideoDraft } from "./video-drafts.js";
+import { createAudioCacheKey, getCachedAudioSegment, saveCachedAudioSegment } from "./video-production-cache.js";
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const endpoint = () => (sessionStorage.getItem("lecturecraft-ai-endpoint") || "").replace(/\/+$/, "");
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const combinedSignal = (signal, timeoutMs) => AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : signal;
 
 export function renderScriptVideoStudio(output, toast) {
   output.innerHTML = `
@@ -12,12 +14,15 @@ export function renderScriptVideoStudio(output, toast) {
     <p class="output-help">Paste a script, generate a scene plan, search free media libraries, review each scene, then render a narrated WebM video. Your script is split into short voice segments for more reliable generation.</p>
     <label class="script-label" for="scriptVideoText">Your script</label>
     <textarea id="scriptVideoText" class="script-text" maxlength="18000" placeholder="Paste your complete narration or educational script here…"></textarea>
-    <div class="script-toolbar"><span id="scriptCount">0 / 18,000 characters</span><select id="scriptVideoLanguage"><option value="en">English narration</option><option value="ar">Arabic narration</option></select><button class="quiet" type="button" id="saveScriptVideoDraft" disabled>Save draft</button><button class="quiet" type="button" id="restoreScriptVideoDraft">Restore draft</button><button class="primary" id="planScriptVideo">Analyze script & find scenes</button></div>
+    <div class="script-toolbar"><span id="scriptCount">0 / 18,000 characters</span><select id="scriptVideoLanguage"><option value="en">English narration</option><option value="ar">Arabic narration</option></select><button class="quiet" type="button" id="saveScriptVideoDraft" disabled>Save draft</button><button class="quiet" type="button" id="restoreScriptVideoDraft">Restore draft</button><button class="primary" id="planScriptVideo">Analyze script & find scenes</button><button class="quiet" type="button" id="cancelScriptVideo" hidden>Cancel operation</button></div>
     <div id="scriptVideoStatus" class="audio-progress" aria-live="polite">Connect the Gemini Worker in the AI Companion first. Media search uses configured free libraries.</div>
     <div id="scriptSceneList"></div>
     <div id="scriptVideoExport"></div>`;
   const input=$("scriptVideoText"), count=$("scriptCount"), status=$("scriptVideoStatus"), list=$("scriptSceneList"), exportHost=$("scriptVideoExport");
   let scenes=[];
+  let activeController=null;
+  const cancelButton=$("cancelScriptVideo");
+  cancelButton.addEventListener("click",()=>activeController?.abort());
   input.addEventListener("input",()=>count.textContent=input.value.length.toLocaleString()+" / 18,000 characters");
   const saveDraftButton=$("saveScriptVideoDraft"),restoreDraftButton=$("restoreScriptVideoDraft");
   saveDraftButton.addEventListener("click",()=>{
@@ -42,24 +47,25 @@ export function renderScriptVideoStudio(output, toast) {
     const api=endpoint(),script=input.value.trim();
     if(!api){toast("Connect your Gemini Worker in the AI Companion first.");return;}
     if(script.length<80){toast("Enter a script of at least 80 characters.");return;}
-    const button=$("planScriptVideo");button.disabled=true;list.innerHTML="";exportHost.innerHTML="";
+    const button=$("planScriptVideo"),controller=new AbortController();activeController=controller;cancelButton.hidden=false;button.disabled=true;list.innerHTML="";exportHost.innerHTML="";
     try{
       status.textContent="Gemini is analyzing the script and building a scene-by-scene storyboard…";
-      const response=await fetch(api+"/script-scenes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({script,language:$("scriptVideoLanguage").value}),signal:AbortSignal.timeout(90000)});
+      const response=await fetch(api+"/script-scenes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({script,language:$("scriptVideoLanguage").value}),signal:combinedSignal(controller.signal,90000)});
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!Array.isArray(data.scenes))throw new Error(data.error||"Could not create the storyboard.");
       scenes=data.scenes.slice(0,24).map((s,i)=>({...s,id:i,media:null,candidates:[],imagePrompt:s.searchQuery||s.title}));
       status.textContent="Storyboard ready. Searching free stock media for each scene…";
       renderScenes();
       for(let i=0;i<scenes.length;i++){
+        if(controller.signal.aborted)throw new DOMException("Operation cancelled.","AbortError");
         status.textContent="Searching media for scene "+(i+1)+" of "+scenes.length+"…";
         try{
           const q=encodeURIComponent(scenes[i].searchQuery||scenes[i].title);
-          const found=await fetch(api+"/media-search?q="+q+"&type=video",{signal:AbortSignal.timeout(30000)});
+          const found=await fetch(api+"/media-search?q="+q+"&type=video",{signal:combinedSignal(controller.signal,30000)});
           const result=await found.json().catch(()=>({}));
           let media=Array.isArray(result.results)?result.results:[];
           if(!media.length){
-            const photos=await fetch(api+"/media-search?q="+q+"&type=photo",{signal:AbortSignal.timeout(30000)});
+            const photos=await fetch(api+"/media-search?q="+q+"&type=photo",{signal:combinedSignal(controller.signal,30000)});
             const photoData=await photos.json().catch(()=>({}));media=Array.isArray(photoData.results)?photoData.results:[];
           }
           scenes[i].candidates=media.slice(0,8);
@@ -71,7 +77,7 @@ export function renderScriptVideoStudio(output, toast) {
       saveDraftButton.disabled=false;
       renderExport();
     }catch(error){status.textContent=error.message||"Script analysis failed.";}
-    finally{button.disabled=false;}
+    finally{button.disabled=false;if(activeController===controller)activeController=null;cancelButton.hidden=true;}
   });
   function renderScenes(){
     list.innerHTML=scenes.map((s,i)=>`
@@ -121,7 +127,7 @@ export function renderScriptVideoStudio(output, toast) {
     }
   }
   function renderExport(){
-    exportHost.innerHTML='<div class="script-export-panel"><label>Voice<select id="scriptVideoVoice"><option value="en-US-AriaNeural">English US · Aria</option><option value="en-US-GuyNeural">English US · Guy</option><option value="en-GB-SoniaNeural">English UK · Sonia</option><option value="ar-SA-ZariyahNeural">Arabic · Zariyah</option><option value="ar-EG-SalmaNeural">Arabic · Salma</option></select></label><label>Aspect ratio<select id="scriptVideoRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><button type="button" class="quiet" id="checkScriptVideoQuality">Check scene quality</button><div id="scriptVideoQuality" class="studio-note" aria-live="polite"></div><button class="primary" id="renderScriptVideo">Generate narrated video</button><p class="audio-progress">AI images are generated only when you press a scene button. Gemini image generation has no free API tier; estimated cost is about $0.034 per 1K image, subject to provider pricing and billing.</p><p id="scriptRenderStatus" class="audio-progress">Selected media will be combined with scene narration and source credits.</p><div id="scriptRenderResult"></div></div>';
+    exportHost.innerHTML='<div class="script-export-panel"><label>Voice<select id="scriptVideoVoice"><option value="en-US-AriaNeural">English US · Aria</option><option value="en-US-GuyNeural">English US · Guy</option><option value="en-GB-SoniaNeural">English UK · Sonia</option><option value="ar-SA-ZariyahNeural">Arabic · Zariyah</option><option value="ar-EG-SalmaNeural">Arabic · Salma</option></select></label><label>Aspect ratio<select id="scriptVideoRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><button type="button" class="quiet" id="checkScriptVideoQuality">Check scene quality</button><div id="scriptVideoQuality" class="studio-note" aria-live="polite"></div><button class="primary" id="renderScriptVideo">Generate narrated video</button><p class="audio-progress">AI images are generated only when you press a scene button. Gemini image generation has no free API tier; estimated cost is about $0.034 per 1K image, subject to provider pricing and billing.</p><p id="scriptRenderStatus" class="audio-progress">Selected media will be combined with scene narration and source credits.</p><progress id="scriptRenderProgress" max="100" value="0" aria-label="Video production progress" style="width:100%;height:10px"></progress><div id="scriptRenderResult"></div></div>';
     $("scriptVideoVoice").value = $("scriptVideoLanguage").value === "ar" ? "ar-SA-ZariyahNeural" : "en-US-AriaNeural";
     $("checkScriptVideoQuality").addEventListener("click",()=>renderQualityReport(inspectVideoScenes(scenes)));
     renderQualityReport(inspectVideoScenes(scenes));
@@ -143,8 +149,9 @@ export function renderScriptVideoStudio(output, toast) {
     renderQualityReport(quality);
     if(quality.errors.length){progress.textContent="Fix the blocking scene issues shown in the quality review before exporting.";return;}
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){progress.textContent="Your browser does not support video recording. Try an updated Chrome browser.";return;}
-    button.disabled=true;result.innerHTML="";
-    let audioContext,stream,recorder;
+    const controller=new AbortController();activeController=controller;cancelButton.hidden=false;
+    button.disabled=true;result.innerHTML="";$("scriptRenderProgress").value=0;
+    let audioContext,stream,recorder,activeAudioSource,cachedSegments=0,generatedSegments=0;
     try{
       const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error("Web Audio is not supported in this browser.");
       audioContext=new AC();await audioContext.resume();
@@ -159,24 +166,37 @@ export function renderScriptVideoStudio(output, toast) {
       const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error("Video recording failed."));});
       recorder.start(1000);
       for(let i=0;i<scenes.length;i++){
-        const scene=scenes[i];progress.textContent="Generating voice and rendering scene "+(i+1)+" of "+scenes.length+"…";
-        const narration=String(scene.narration||scene.title).slice(0,3200);
-        const response=await fetch(api+"/audio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:narration,voice:$("scriptVideoVoice").value,style:"Clear educational narration, measured pace, articulate pronunciation."}),signal:AbortSignal.timeout(150000)});
-        const audioData=await response.json().catch(()=>({}));if(!response.ok||!audioData.audioBase64)throw new Error(audioData.error||"Voice generation failed in scene "+(i+1)+".");
-        const bytes=Uint8Array.from(atob(audioData.audioBase64),c=>c.charCodeAt(0));
-        const buffer=await audioContext.decodeAudioData(bytes.buffer.slice(0)),source=audioContext.createBufferSource();source.buffer=buffer;source.connect(dest);
+        if(controller.signal.aborted)throw new DOMException("Operation cancelled.","AbortError");
+        const scene=scenes[i],narration=String(scene.narration||scene.title).slice(0,3200);
+        const voice=$("scriptVideoVoice").value,style="Clear educational narration, measured pace, articulate pronunciation.";
+        const cacheKey=await createAudioCacheKey({text:narration,voice,style});
+        let cached=await getCachedAudioSegment(cacheKey),audioBlob;
+        if(cached?.blob){audioBlob=cached.blob;cachedSegments++;progress.textContent="Restoring saved narration and rendering scene "+(i+1)+" of "+scenes.length+"…";}
+        else{
+          progress.textContent="Generating narration "+(i+1)+" of "+scenes.length+"…";
+          const response=await fetch(api+"/audio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:narration,voice,style}),signal:combinedSignal(controller.signal,150000)});
+          const audioData=await response.json().catch(()=>({}));if(!response.ok||!audioData.audioBase64)throw new Error(audioData.error||"Voice generation failed in scene "+(i+1)+".");
+          const bytes=Uint8Array.from(atob(audioData.audioBase64),c=>c.charCodeAt(0));
+          audioBlob=new Blob([bytes],{type:audioData.mimeType||"audio/mpeg"});
+          await saveCachedAudioSegment(cacheKey,audioBlob,audioData.mimeType);
+          generatedSegments++;
+        }
+        if(controller.signal.aborted)throw new DOMException("Operation cancelled.","AbortError");
+        const buffer=await audioContext.decodeAudioData(await audioBlob.arrayBuffer()),source=audioContext.createBufferSource();activeAudioSource=source;source.buffer=buffer;source.connect(dest);
         const visual=await loadVisual(scene.media);
         const start=audioContext.currentTime+0.12,duration=buffer.duration;
         source.start(start);
-        await animateScene(ctx,canvas,scene,visual,duration,i,scenes.length,start,audioContext);
+        await animateScene(ctx,canvas,scene,visual,duration,i,scenes.length,start,audioContext,controller.signal,value=>{$("scriptRenderProgress").value=Math.round(value*100);});
+        activeAudioSource=null;
         if(visual?.video){visual.video.pause();visual.video.remove();}
       }
       recorder.stop();await stopped;
       const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),name="lecturecraft-script-video.webm";
       result.innerHTML='<video class="script-final-video" controls playsinline src="'+url+'"></video><a class="primary script-download" download="'+name+'" href="'+url+'">Download video (.webm)</a><p class="studio-note">Media credits are listed below and are also shown briefly in each scene.</p>'+creditsHtml(scenes);
-      progress.textContent="Video created. Play it here or download the WebM file.";
-    }catch(error){progress.textContent=error.message||"Video export failed.";}
-    finally{button.disabled=false;if(recorder&&recorder.state!=="inactive")recorder.stop();if(stream)stream.getTracks().forEach(t=>t.stop());if(audioContext)await audioContext.close().catch(()=>{});}
+      $("scriptRenderProgress").value=100;
+      progress.textContent="Video created. Play it here or download the WebM file. Narration reused: "+cachedSegments+" segment(s); newly generated: "+generatedSegments+". Cached audio stays on this device for later retries.";
+    }catch(error){progress.textContent=error?.name==="AbortError"?"Video production cancelled. Completed narration segments have been saved locally for the next attempt.":(error.message||"Video export failed.");}
+    finally{if(activeAudioSource){try{activeAudioSource.stop();}catch{}}button.disabled=false;if(recorder&&recorder.state!=="inactive")recorder.stop();if(stream)stream.getTracks().forEach(t=>t.stop());if(audioContext)await audioContext.close().catch(()=>{});if(activeController===controller)activeController=null;cancelButton.hidden=true;}
   }
   function creditsHtml(items){const unique=[...new Map(items.filter(s=>s.media&&!s.media.isGenerated&&s.media.pageUrl).map(s=>[s.media.pageUrl,s.media])).values()];return unique.map(m=>'<p class="script-credit">'+esc(m.provider)+' · '+esc(m.author||"Contributor")+' · <a href="'+esc(m.pageUrl||"#")+'" target="_blank" rel="noopener">Source</a></p>').join("");}
 }
@@ -192,10 +212,11 @@ async function loadVisual(media){
   await new Promise(resolve=>{image.onload=resolve;image.onerror=resolve;image.src=media.url;setTimeout(resolve,10000);});
   return image.complete&&image.naturalWidth?{image}:null;
 }
-async function animateScene(ctx,canvas,scene,visual,duration,index,total,start,audioContext){
+async function animateScene(ctx,canvas,scene,visual,duration,index,total,start,audioContext,signal,onProgress){
   const w=canvas.width,h=canvas.height,begin=performance.now(),end=begin+duration*1000;
-  return new Promise(resolve=>{
+  return new Promise((resolve,reject)=>{
     const frame=()=>{
+      if(signal?.aborted){reject(new DOMException("Operation cancelled.","AbortError"));return;}
       const elapsed=(performance.now()-begin)/1000,p=Math.min(1,elapsed/duration);
       ctx.fillStyle="#102d32";ctx.fillRect(0,0,w,h);
       const media=visual?.video||visual?.image;
@@ -214,6 +235,7 @@ async function animateScene(ctx,canvas,scene,visual,duration,index,total,start,a
         ctx.fillStyle="rgba(255,255,255,.78)";ctx.font=Math.max(10,w*.012)+"px Arial";
         ctx.fillText("Visual: "+scene.media.provider+" · "+(scene.media.author||"Contributor"),w*.06,h*.96);
       }
+      onProgress?.((index+p)/total);
       if(performance.now()<end)requestAnimationFrame(frame);else resolve();
     };frame();
   });
