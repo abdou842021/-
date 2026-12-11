@@ -1,0 +1,74 @@
+# Video-project integration audit
+
+Target: LectureCraft repository `abdou842021/-`
+Working branch: `video-studio-integration`
+Baseline branch `main` is preserved.
+
+## Existing LectureCraft baseline
+
+The current project already has:
+- PDF/DOCX/TXT lecture import and source-grounded slide generation.
+- Script-to-storyboard generation through the Cloudflare Worker.
+- Scene-level stock-media search and optional, explicitly triggered AI illustration generation.
+- Edge TTS with Gemini TTS fallback.
+- Browser-side animated scene composition and narrated WebM export.
+- Manual per-scene media selection and on-screen text editing.
+
+The main known video limitation is that the current browser recorder exports WebM, not MP4. It also depends on the browser tab remaining open and available device memory.
+
+## Source-by-source review
+
+### 1. HydeNithin/eduvision-ai
+- README describes an eight-to-ten-scene lesson plan, narration, Manim animation, audio/video synchronization, MP4 output, progress reporting, and a fallback renderer.
+- README claims MIT, but no root LICENSE file was present in the inspected tree; do not transplant source files until the license grant is confirmed.
+- The implementation depends on Flask, Claude, ElevenLabs, Manim, and FFmpeg. It builds and executes AI-generated Manim Python code, enables broad CORS, and starts in debug mode. These choices are not suitable to transplant into LectureCraft's browser/Cloudflare architecture.
+- Decision: no source-code transplant. Its fallback-renderer and stage-progress ideas are already substantially represented in LectureCraft or require a separate, sandboxed server renderer.
+
+### 2. bishaldan/remotion-video-creation
+- README describes prompt/PDF-to-timeline generation, browser preview, follow-up timeline editing, Kokoro/Typecast voice pipelines, image providers, and local Remotion MP4 rendering.
+- No root LICENSE file was present in the inspected tree. The package is a separate Next.js/React/Remotion application with Docker and a large dependency set.
+- Its local renderer writes to a local filesystem and keeps progress in process memory; that design is not directly portable to a static site and Cloudflare Worker.
+- Decision: do not copy source. Reuse only general workflow requirements; consider Remotion only as a separately licensed render service after deployment and cost constraints are solved.
+
+### 3. scrollmark/showrunner
+- Confirmed MIT license.
+- Strong ideas: pluggable providers and formats, typed progress events, cancellation, dry-run planning, persisted stage checkpoints, resumable jobs, style presets, and cost/usage reporting.
+- The default faceless-explainer renderer uses Remotion; Showrunner's own MIT license does not grant Remotion rights. Its licensing guide warns that hosted/automated Remotion rendering may require a paid Remotion tier. The FFmpeg format avoids Remotion but still requires a server runtime.
+- Decision: suitable source for carefully attributed, MIT-compliant adaptation of provider-neutral workflow patterns. Do not import the Python application wholesale into the static LectureCraft frontend.
+
+### 4. locomotion-pro/locomotion
+- README describes a Remotion template collection and visual editor with timeline, drag/drop, preview, and AI editing.
+- No root LICENSE file was present in the inspected tree. The repository also contains trial font assets whose redistribution rights are not established.
+- Decision: do not copy templates, fonts, GIFs, videos, or source code. Build original educational templates with similar broad interaction patterns, or obtain explicit licensing permission first.
+
+### 5. souravkr529/lectureforge
+- Confirmed MIT license.
+- Strong ideas: scene continuity, audio-duration-aware animation planning, render diagnostics, bounded retry/repair, and final video assembly.
+- The implementation generates Python/Manim code and executes it through subprocesses. That is unsafe to expose directly to a public hosted service without a proper isolated sandbox, resource limits, and strict validation. It also depends on external API keys and native Manim/FFmpeg system dependencies.
+- Decision: adapt the continuity, timing, and QA concepts; do not port the generated-code execution path into the Cloudflare Worker.
+
+### 6. Ankitchopradk/Automated_educational_video_generator (EduMotion AI)
+- Confirmed MIT license.
+- Strong ideas: explicit LangGraph workflow stages, timeline extraction, narration alignment, separate media tools, and a dedicated QA validation stage.
+- The repository expects Python 3.12+, OpenRouter, local Manim/Kokoro/FFmpeg MCP servers, separate environments, and machine-specific paths. It is not a drop-in fit for Render Static Site or Cloudflare Workers.
+- Decision: adapt the provider-neutral stage/QA concepts. Do not transplant local MCP server configuration or machine-specific paths.
+
+## Integration rules
+
+1. Preserve the original `main` branch; all work stays on `video-studio-integration` until reviewed.
+2. Never copy code/assets from repositories without an explicit compatible license.
+3. Preserve third-party copyright and MIT notices whenever MIT-licensed code is actually reused.
+4. Never execute model-generated Python/Manim code in the public Worker or an unsandboxed web process.
+5. Keep provider keys server-side and keep AI image generation opt-in.
+6. Prefer small, testable additions to the existing script/slide video studios over a second parallel video application.
+7. Verify the current browser export and deployment constraints before claiming MP4, long-video, or server-render support.
+
+## Initial integration decision
+
+The most compatible additions are:
+- A provider-neutral, resumable scene-production workflow inspired by Showrunner's checkpoint/event model.
+- A scene-quality and audio/media attribution review inspired by EduMotion and LectureForge.
+- Original editable educational motion templates; do not transplant Locomotion assets without a license.
+- A separate MP4 rendering path only after a suitable server/runtime and applicable Remotion/FFmpeg licensing are established.
+
+This document records a source review, not a claim that the external projects were executed or that their complete test suites passed.
