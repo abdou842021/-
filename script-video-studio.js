@@ -1,4 +1,5 @@
 import { inspectVideoScenes } from "./video-quality.js";
+import { loadVideoDraft, saveVideoDraft } from "./video-drafts.js";
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const endpoint = () => (sessionStorage.getItem("lecturecraft-ai-endpoint") || "").replace(/\/+$/, "");
@@ -11,13 +12,32 @@ export function renderScriptVideoStudio(output, toast) {
     <p class="output-help">Paste a script, generate a scene plan, search free media libraries, review each scene, then render a narrated WebM video. Your script is split into short voice segments for more reliable generation.</p>
     <label class="script-label" for="scriptVideoText">Your script</label>
     <textarea id="scriptVideoText" class="script-text" maxlength="18000" placeholder="Paste your complete narration or educational script here…"></textarea>
-    <div class="script-toolbar"><span id="scriptCount">0 / 18,000 characters</span><select id="scriptVideoLanguage"><option value="en">English narration</option><option value="ar">Arabic narration</option></select><button class="primary" id="planScriptVideo">Analyze script & find scenes</button></div>
+    <div class="script-toolbar"><span id="scriptCount">0 / 18,000 characters</span><select id="scriptVideoLanguage"><option value="en">English narration</option><option value="ar">Arabic narration</option></select><button class="quiet" type="button" id="saveScriptVideoDraft" disabled>Save draft</button><button class="quiet" type="button" id="restoreScriptVideoDraft">Restore draft</button><button class="primary" id="planScriptVideo">Analyze script & find scenes</button></div>
     <div id="scriptVideoStatus" class="audio-progress" aria-live="polite">Connect the Gemini Worker in the AI Companion first. Media search uses configured free libraries.</div>
     <div id="scriptSceneList"></div>
     <div id="scriptVideoExport"></div>`;
   const input=$("scriptVideoText"), count=$("scriptCount"), status=$("scriptVideoStatus"), list=$("scriptSceneList"), exportHost=$("scriptVideoExport");
   let scenes=[];
   input.addEventListener("input",()=>count.textContent=input.value.length.toLocaleString()+" / 18,000 characters");
+  const saveDraftButton=$("saveScriptVideoDraft"),restoreDraftButton=$("restoreScriptVideoDraft");
+  saveDraftButton.addEventListener("click",()=>{
+    const result=saveVideoDraft({script:input.value,language:$("scriptVideoLanguage").value,scenes});
+    status.textContent=result.saved
+      ? "Storyboard draft saved on this device."+(result.omittedGeneratedImages?" "+result.omittedGeneratedImages+" generated illustration(s) were left out and can be regenerated after restoring.":"")
+      : result.error;
+  });
+  restoreDraftButton.addEventListener("click",()=>{
+    const draft=loadVideoDraft();
+    if(!draft){status.textContent="No valid saved storyboard draft was found on this device.";return;}
+    input.value=draft.script;
+    $("scriptVideoLanguage").value=draft.language;
+    count.textContent=input.value.length.toLocaleString()+" / 18,000 characters";
+    scenes=draft.scenes.map((scene,i)=>({...scene,id:i,candidates:scene.media?[scene.media]:[]}));
+    renderScenes();
+    renderExport();
+    saveDraftButton.disabled=false;
+    status.textContent="Draft restored from this device. Recheck media availability and source credits before exporting.";
+  });
   $("planScriptVideo").addEventListener("click",async()=>{
     const api=endpoint(),script=input.value.trim();
     if(!api){toast("Connect your Gemini Worker in the AI Companion first.");return;}
@@ -48,6 +68,7 @@ export function renderScriptVideoStudio(output, toast) {
         renderScenes();
       }
       status.textContent="Scene plan ready. Review the selected visuals, change any scene, then create your video.";
+      saveDraftButton.disabled=false;
       renderExport();
     }catch(error){status.textContent=error.message||"Script analysis failed.";}
     finally{button.disabled=false;}
