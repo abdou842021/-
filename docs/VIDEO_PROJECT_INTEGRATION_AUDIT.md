@@ -126,3 +126,12 @@ The first integration increment is now committed:
 - Fixed a visual composition defect found during source review: media-backed scenes were drawing the new layout overlay and then drawing the legacy generic title/caption on top of it, causing duplicate and competing text.
 - Media-backed scenes now use the selected layout overlay without the extra generic caption. Graphic-only scenes keep their own template typography and no longer receive a second generic title layer.
 - This is a source-level correction. It still requires browser playback checks across all five layouts and aspect ratios before merge.
+
+
+## Educational layout content correction
+
+- Fixed a content-level defect in the five animated layouts: media-backed layouts previously repeated the scene title in places where a definition, answer, comparison side, or supporting point should appear.
+- Added a shared scene-content extractor that derives a distinct flashcard definition, comparison sides (with a narration-based fallback), quiz question/answer, and mind-map branches from the scene narration.
+- Rebuilt media-backed and graphic-only layout rendering around the same layout-specific content model, so selecting stock media no longer changes the educational meaning of the selected layout.
+- Added quality-review warnings when a comparison must infer its two sides, a quiz question is generated from a title, or a mind map has too few source points.
+- Source-level review only: this change has not yet been exercised in a browser, with Arabic fonts on-device, or through a completed video export. Review inferred content before publishing.
