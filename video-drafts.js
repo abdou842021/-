@@ -2,12 +2,8 @@ const STORAGE_KEY = "lecturecraft:script-video-draft:v1";
 
 function isHttpUrl(value) {
   if (typeof value !== "string") return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
+  const normalized = value.trim().toLowerCase();
+  return normalized.startsWith("https://") || normalized.startsWith("http://");
 }
 
 function portableMedia(media) {
