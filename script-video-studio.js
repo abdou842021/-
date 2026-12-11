@@ -87,10 +87,11 @@ export function renderScriptVideoStudio(output, toast) {
           <select data-media-scene="${i}"><option value="-1">Use graphic scene</option>${s.candidates.map((m,j)=>'<option value="'+j+'" '+(s.media===m?'selected':'')+'>'+esc(m.provider+' · '+m.type+' · '+(m.author||'Contributor'))+'</option>').join("")}</select>
           <button type="button" class="quiet" data-retry-media="${i}">Search again</button></div>
         </div>
-        <label class="script-label">On-screen text</label><input class="script-overlay-input" data-overlay-scene="${i}" value="${esc(s.onScreenText||s.title)}" maxlength="140">
+        <label class="script-label">Visual layout</label><select class="script-overlay-input" data-layout-scene="${i}"><option value="editorial" ${(!s.layout||s.layout==="editorial")?"selected":""}>Editorial</option><option value="flashcard" ${s.layout==="flashcard"?"selected":""}>Vocabulary flashcard</option><option value="comparison" ${s.layout==="comparison"?"selected":""}>Two-column comparison</option><option value="quiz" ${s.layout==="quiz"?"selected":""}>Question card</option><option value="mindmap" ${s.layout==="mindmap"?"selected":""}>Mini mind map</option></select><label class="script-label">On-screen text</label><input class="script-overlay-input" data-overlay-scene="${i}" value="${esc(s.onScreenText||s.title)}" maxlength="140">
       </article>`).join("");
     list.querySelectorAll("[data-media-scene]").forEach(el=>el.addEventListener("change",()=>{const i=Number(el.dataset.mediaScene),n=Number(el.value);scenes[i].media=n<0?null:scenes[i].candidates[n];renderScenes();}));
     list.querySelectorAll("[data-overlay-scene]").forEach(el=>el.addEventListener("change",()=>{scenes[Number(el.dataset.overlayScene)].onScreenText=el.value;}));
+    list.querySelectorAll("[data-layout-scene]").forEach(el=>el.addEventListener("change",()=>{scenes[Number(el.dataset.layoutScene)].layout=el.value;}));
     list.querySelectorAll("[data-image-prompt]").forEach(el=>el.addEventListener("change",()=>{scenes[Number(el.dataset.imagePrompt)].imagePrompt=el.value;}));
     list.querySelectorAll("[data-generate-image]").forEach(el=>el.addEventListener("click",()=>generateSceneImage(Number(el.dataset.generateImage),el)));
     list.querySelectorAll("[data-retry-media]").forEach(el=>el.addEventListener("click",async()=>{const i=Number(el.dataset.retryMedia);try{const r=await fetch(endpoint()+"/media-search?q="+encodeURIComponent(scenes[i].searchQuery||scenes[i].title)+"&type=video");const d=await r.json();scenes[i].candidates=d.results||[];scenes[i].media=scenes[i].candidates[0]||null;renderScenes();}catch(e){toast("Media search is temporarily unavailable.");}}));
@@ -210,10 +211,35 @@ async function animateScene(ctx,canvas,scene,visual,duration,index,total,start,a
   });
 }
 function drawGraphic(ctx,w,h,scene,p){
-  ctx.fillStyle="#173e43";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#b78c4d";ctx.lineWidth=3;
-  const cx=w/2,cy=h*.43,r=Math.min(w,h)*(.12+p*.025);
+  const layout=["editorial","flashcard","comparison","quiz","mindmap"].includes(scene.layout)?scene.layout:"editorial";
+  const title=String(scene.onScreenText||scene.title||"").trim(),subtitle=String(scene.title||"").trim();
+  const cream="#fff8e9",ink="#24212a",burgundy="#702b38",blue="#bce8f4",pink="#f4c9dc",yellow="#f6d48b",mint="#c9efdf";
+  ctx.clearRect(0,0,w,h);
+  if(layout==="flashcard"){
+    ctx.fillStyle=cream;ctx.fillRect(0,0,w,h);ctx.fillStyle=burgundy;ctx.font="bold "+Math.max(13,w*.022)+"px Arial";ctx.fillText("VOCABULARY",w*.07,h*.09);
+    const cw=w*.78,ch=h*.43,x=(w-cw)/2,y=h*.27;ctx.fillStyle=p>0.5?pink:blue;ctx.fillRect(x,y,cw,ch);ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.strokeRect(x,y,cw,ch);
+    ctx.fillStyle=ink;ctx.font="bold "+Math.max(28,w*.065)+"px Arial";wrap(ctx,title,x+w*.05,y+ch*.48,cw*.9,Math.max(34,w*.075),2);
+    ctx.fillStyle=burgundy;ctx.font="bold "+Math.max(15,w*.024)+"px Arial";wrap(ctx,subtitle,w*.12,h*.82,w*.76,Math.max(22,w*.032),2);return;
+  }
+  if(layout==="comparison"){
+    ctx.fillStyle=cream;ctx.fillRect(0,0,w,h);const gap=w*.045,cw=(w*.84-gap)/2,y=h*.25,ch=h*.43,left=w*.08;
+    const parts=title.split(/\\s+(?:vs\\.?|versus)\\s+/i),labels=[parts[0]||subtitle,parts[1]||"Compare the key idea"];
+    [[left,blue,labels[0]],[left+cw+gap,pink,labels[1]]].forEach(([x,color,label])=>{ctx.fillStyle=color;ctx.fillRect(x,y,cw,ch);ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.strokeRect(x,y,cw,ch);ctx.fillStyle=ink;ctx.font="bold "+Math.max(22,w*.042)+"px Arial";wrap(ctx,label,x+w*.025,y+ch*.43,cw-w*.05,Math.max(28,w*.05),4);});
+    ctx.fillStyle=burgundy;ctx.font="bold "+Math.max(18,w*.035)+"px Arial";ctx.textAlign="center";ctx.fillText("VS",w/2,h*.79);ctx.textAlign="start";return;
+  }
+  if(layout==="quiz"){
+    ctx.fillStyle="#f8efd9";ctx.fillRect(0,0,w,h);ctx.fillStyle=burgundy;ctx.fillRect(0,0,w,h*.18);ctx.fillStyle="#fff";ctx.font="bold "+Math.max(14,w*.024)+"px Arial";ctx.fillText("QUICK CHALLENGE",w*.07,h*.115);
+    ctx.fillStyle=ink;ctx.font="bold "+Math.max(27,w*.052)+"px Arial";wrap(ctx,title,w*.09,h*.39,w*.82,Math.max(34,w*.065),4);ctx.fillStyle=yellow;ctx.fillRect(w*.12,h*.69,w*.76,h*.13);ctx.strokeStyle=ink;ctx.strokeRect(w*.12,h*.69,w*.76,h*.13);
+    ctx.fillStyle=ink;ctx.font="bold "+Math.max(15,w*.026)+"px Arial";wrap(ctx,subtitle,w*.16,h*.77,w*.68,Math.max(20,w*.034),2);return;
+  }
+  if(layout==="mindmap"){
+    ctx.fillStyle="#fbf5e9";ctx.fillRect(0,0,w,h);const cx=w/2,cy=h*.48,r=Math.min(w,h)*(.12+p*.012),labels=String(scene.narration||subtitle).split(/[.!?;]+/).map(x=>x.trim()).filter(Boolean).slice(0,4),colors=[blue,pink,yellow,mint];
+    labels.forEach((label,i)=>{const a=-Math.PI/2+i*Math.PI/2,dx=Math.cos(a)*w*.29,dy=Math.sin(a)*h*.27;ctx.strokeStyle="#887d73";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+dx,cy+dy);ctx.stroke();ctx.fillStyle=colors[i];ctx.fillRect(cx+dx-w*.13,cy+dy-h*.065,w*.26,h*.13);ctx.strokeStyle=ink;ctx.strokeRect(cx+dx-w*.13,cy+dy-h*.065,w*.26,h*.13);ctx.fillStyle=ink;ctx.font="bold "+Math.max(12,w*.019)+"px Arial";wrap(ctx,label,cx+dx-w*.115,cy+dy-h*.012,w*.23,Math.max(15,w*.023),3);});
+    ctx.fillStyle=burgundy;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(16,w*.026)+"px Arial";wrap(ctx,title,cx-r*.78,cy+6,r*1.56,Math.max(19,w*.03),3);return;
+  }
+  ctx.fillStyle="#173e43";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#b78c4d";ctx.lineWidth=3;const cx=w/2,cy=h*.43,r=Math.min(w,h)*(.12+p*.025);
   for(let i=0;i<5;i++){const a=i*Math.PI*2/5+p*.2;ctx.beginPath();ctx.arc(cx+Math.cos(a)*r*1.8,cy+Math.sin(a)*r*1.4,r*.45,0,Math.PI*2);ctx.stroke();}
-  ctx.fillStyle="#f7f4e9";ctx.font="bold "+Math.max(24,w*.04)+"px Arial";wrap(ctx,scene.title,cx-w*.38,cy+Math.min(h*.22,r*2.5),w*.76,Math.max(30,w*.05),3);
+  ctx.fillStyle="#f7f4e9";ctx.font="bold "+Math.max(24,w*.04)+"px Arial";wrap(ctx,subtitle,cx-w*.38,cy+Math.min(h*.22,r*2.5),w*.76,Math.max(30,w*.05),3);
 }
 function wrap(ctx,text,x,y,maxWidth,lineHeight,maxLines){
   const words=String(text||"").split(/\s+/);let line="",lines=[];
