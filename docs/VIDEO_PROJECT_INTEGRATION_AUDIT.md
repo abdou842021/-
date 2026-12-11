@@ -72,3 +72,19 @@ The most compatible additions are:
 - A separate MP4 rendering path only after a suitable server/runtime and applicable Remotion/FFmpeg licensing are established.
 
 This document records a source review, not a claim that the external projects were executed or that their complete test suites passed.
+
+
+## Implemented on `video-studio-integration`
+
+- Added `video-quality.js`: checks scene count, titles, narration completeness, overlay length, and stock-media attribution metadata. It distinguishes blocking errors from review warnings and estimates narration duration.
+- Updated `script-video-studio.js`: shows the pre-export review and blocks export only when essential scene content is missing.
+- Added `video-drafts.js`: users can explicitly save and restore a storyboard locally. Generated data-URL illustrations are excluded from saved drafts to avoid filling browser storage; they can be regenerated after restore.
+- Updated the Script to Video toolbar with Save draft and Restore draft controls.
+- These are original LectureCraft-compatible implementations of workflow ideas; no source files or media assets were copied from the reviewed repositories.
+
+## Verification status
+
+- Confirmed the new module imports and UI hooks are present in the branch files.
+- Exercised the scene-quality rules against a valid storyboard and an incomplete storyboard; the valid case passed and the incomplete case returned blocking errors.
+- Checked URL allow-list behavior for saved media references.
+- Full browser interaction, actual audio synthesis, and video rendering have not been run in this environment. No claim of end-to-end rendering success is made.
